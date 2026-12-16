@@ -21,7 +21,7 @@
 <meta property="og:url" content="https://hitokuchibunko.com/">
 <meta property="og:image" content="https://hitokuchibunko.com/ogp.png">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="style.css?v=20261216-1500">
+<link rel="stylesheet" href="style.css?v=20261216-1530">
 </head>
 <body>
 <div id="app">
@@ -75,6 +75,10 @@
   </section>
 
   <section id="reveal" class="screen" hidden>
+    <!-- パソコンの広い画面だけに出る、本文に戻るボタン（本文の「前へ」と同じ右側。2026-12-16） -->
+    <button id="reveal-prev" type="button" class="page-arrow page-arrow-prev" aria-label="本文に戻る" title="本文に戻る（→ キー）">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7"/></svg>
+    </button>
     <p class="screen-label" id="reveal-count"></p>
     <h2 id="reveal-title" class="reveal-title"></h2>
     <div class="reveal-author-row">
@@ -139,7 +143,7 @@
   </div>
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-<script src="data.js?v=20261216-1500"></script>
-<script src="app.js?v=20261216-1500"></script>
+<script src="data.js?v=20261216-1530"></script>
+<script src="app.js?v=20261216-1530"></script>
 </body>
 </html>

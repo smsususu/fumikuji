@@ -332,6 +332,26 @@ check("縦書きの指定", /\.page-text \{[^}]*writing-mode: vertical-rl/.test(
   check("PC：メニューは真ん中の小さな窓", /#sheet-backdrop, #quit-backdrop \{ position: fixed; align-items: center; justify-content: center; \}/.test(media));
   check("PC：色は白と黒と灰色だけ", !/#(?![0-9a-fA-F]{3}\b|[0-9a-fA-F]{6}\b)|rgba?\((?!127,127,127|0,\s*0,\s*0)/.test(media.replace(/#[a-z-]+/g, "")), media.match(/#[0-9a-fA-F]{3,6}|rgba?\([^)]*\)/g));
 }
+// 18 感想画面から → キーで本文に戻る（2026-12-16、本人の報告）
+{
+  const v = boot({ hitokuchi_cover_seen: "1" });
+  v.__state.bag = [v.ATOGAKI_WORKS[0].id]; $(v, "home-random").click();
+  let g = 0; while (!$(v, "reader").hidden && g++ < 300) tap(v);
+  const last = v.__state.pages.length - 1;
+  const key = (k, o) => v.document.dispatchEvent(new v.KeyboardEvent("keydown", Object.assign({ key: k, cancelable: true }, o || {})));
+  key("ArrowLeft");
+  check("感想画面：← キーでは何も起きない（次の作品へ勝手に進まない）", visible(v).join() === "reveal");
+  key("ArrowRight");
+  check("感想画面：→ キーで本文の最後のページに戻る", visible(v).join() === "reader" && v.__state.page === last, [visible(v), v.__state.page, last]);
+  key("ArrowLeft");
+  check("感想画面：戻ったあと ← キーでまた感想画面へ", visible(v).join() === "reveal");
+  $(v, "menu-button").click(); key("ArrowRight");
+  check("感想画面：メニューを開いている間は戻らない", visible(v).join() === "reveal");
+  $(v, "sheet-close").click(); key("PageUp");
+  check("感想画面：PageUp でも戻る", visible(v).join() === "reader");
+  key("ArrowLeft"); $(v, "reveal-prev").click();
+  check("感想画面：右の丸ボタンで戻る（パソコン用）", visible(v).join() === "reader" && v.__state.page === last);
+}
 // 10 コメント機能は外した（2026-12-15）
 check("コメントのボタン・一覧・書く画面なし", !$(w, "reveal-comment") && !$(w, "comment-list") && !$(w, "comment-sheet-backdrop") && !w.document.querySelector(".comments"));
 check("いいねは残る", !!$(w, "reveal-like") && !!$(w, "reveal-like-count"));

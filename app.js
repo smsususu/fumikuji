@@ -521,10 +521,19 @@ el["reveal-share"].addEventListener("click",async()=>{
   if(!opened)copyShareText(); // ポップアップが開けない環境ではコピーに倒す
 });
 // 感想画面の右側（本文で前に戻るのと同じ右18%）をタップすると本文の最後のページに戻る。ボタンの上は除く（2026-12-15）
+function backToText(){if(!state.pages.length||!state.currentId)return;renderPage();showScreen("reader");}
 el.reveal.addEventListener("click",(e)=>{
   if(e.target.closest("button,a,input,textarea"))return;
   const rect=el.reveal.getBoundingClientRect();
-  if(e.clientX-rect.left>rect.width*0.82){renderPage();showScreen("reader");}
+  if(e.clientX-rect.left>rect.width*0.82)backToText();
+});
+// パソコン：感想画面でも → キー・PageUp と右の丸ボタンで本文の最後のページに戻る（2026-12-16）
+const revealBack=document.getElementById("reveal-prev");
+if(revealBack)revealBack.addEventListener("click",(e)=>{e.stopPropagation();backToText();});
+document.addEventListener("keydown",(e)=>{
+  if(el.reveal.hidden||!el["sheet-backdrop"].hidden||!el["quit-backdrop"].hidden)return;
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.key==="ArrowRight"||e.key==="PageUp"){e.preventDefault();backToText();}
 });
 el["reveal-next"].addEventListener("click",goNext);
 el["home-random"].addEventListener("click",startRandom);
