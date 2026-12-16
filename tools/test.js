@@ -12,7 +12,7 @@ function boot(store, tweak, url) {
   w.fetch = (u, o) => { if (o && o.body) w.sent.push(JSON.parse(o.body)); return Promise.resolve({ ok: false, json: async () => ({}) }); };
   w.navigator.clipboard = { writeText: async () => {} };
   w.HTMLElement.prototype.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 800, right: 400, bottom: 800 });
-  w.eval(scripts[0]); if (tweak) tweak(w.ATOGAKI_WORKS); w.eval(scripts[1] + ";window.__state=state;window.__split=splitIntoPages;window.__toast=showToast;");
+  w.eval(scripts[0]); if (tweak) tweak(w.ATOGAKI_WORKS); w.eval(scripts[1] + ";window.__state=state;window.__split=splitIntoPages;window.__toast=showToast;window.__render=renderPage;window.__textLimit=textLimit;window.__WIDE=WIDE_QUERY;");
   return w;
 }
 const dump = (w) => { const o = {}; for (let i = 0; i < w.localStorage.length; i++) { const k = w.localStorage.key(i); o[k] = w.localStorage.getItem(k); } return o; };
@@ -290,6 +290,47 @@ check("縦書きの指定", /\.page-text \{[^}]*writing-mode: vertical-rl/.test(
   const appSrc = fs.readFileSync(DIR + "/app.js", "utf8"), idx = fs.readFileSync(DIR + "/index.html", "utf8");
   check("引っ越し：シェアとOGPは新しいドメイン", /SHARE_URL="https:\/\/hitokuchibunko\.com\/"/.test(appSrc) && idx.includes('content="https://hitokuchibunko.com/ogp.png"') && !/smsususu\.github\.io\/hitokuchi/.test(idx));
   check("引っ越し：CNAME は hitokuchibunko.com", fs.existsSync(DIR + "/CNAME") && fs.readFileSync(DIR + "/CNAME", "utf8").trim() === "hitokuchibunko.com");
+}
+// 17 パソコンの広い画面（2026-12-16）。スマホは今までどおり
+{
+  const fs = require("fs");
+  const css = fs.readFileSync(DIR + "/style.css", "utf8"), appSrc = fs.readFileSync(DIR + "/app.js", "utf8");
+  const v = boot({ hitokuchi_cover_seen: "1" });
+  const long = v.ATOGAKI_WORKS.reduce((a, b) => (b.chars > a.chars ? b : a));
+  v.__state.bag = [long.id]; $(v, "home-random").click();
+  v.__state.pages = ["一。", "二。", "三。", "四。"]; v.__state.page = 0; v.__render();
+  check("PC：最初のページでは「前へ」を押せない", $(v, "page-prev").disabled === true);
+  $(v, "page-next").click();
+  check("PC：「次へ」ボタンで1ページだけ進む", v.__state.page === 1, v.__state.page);
+  check("PC：2ページ目からは「前へ」を押せる", $(v, "page-prev").disabled === false);
+  $(v, "page-prev").click();
+  check("PC：「前へ」ボタンで戻る", v.__state.page === 0, v.__state.page);
+  const key = (k, o) => v.document.dispatchEvent(new v.KeyboardEvent("keydown", Object.assign({ key: k, cancelable: true }, o || {})));
+  key("PageDown"); key(" ");
+  check("PC：PageDown とスペースで次", v.__state.page === 2, v.__state.page);
+  key("ArrowRight"); key("PageUp");
+  check("PC：→ と PageUp で前", v.__state.page === 0, v.__state.page);
+  key("ArrowLeft", { metaKey: true });
+  check("PC：Ctrl・⌘ と一緒のときはめくらない", v.__state.page === 0, v.__state.page);
+  $(v, "menu-button").click(); key("ArrowLeft");
+  check("PC：メニューを開いている間はキーでめくらない", v.__state.page === 0, v.__state.page);
+  $(v, "sheet-close").click(); key("ArrowLeft");
+  check("PC：メニューを閉じればまたキーでめくれる", v.__state.page === 1, v.__state.page);
+  const app = $(v, "app");
+  Object.defineProperty(app, "clientHeight", { value: 1000, configurable: true });
+  Object.defineProperty(app, "clientWidth", { value: 960, configurable: true });
+  v.matchMedia = () => ({ matches: false });
+  const phoneLimit = v.__textLimit(), phoneH = parseInt(v.document.documentElement.style.getPropertyValue("--page-h"), 10);
+  v.matchMedia = (q) => ({ matches: q === v.__WIDE });
+  const pcLimit = v.__textLimit(), pcH = parseInt(v.document.documentElement.style.getPropertyValue("--page-h"), 10);
+  check("PC：スマホの幅の計算は今までどおり", phoneLimit === 960 - 64 && phoneH > 620, [phoneLimit, phoneH]);
+  check("PC：1ページの高さは620pxまで・左右にボタンの余白", pcH === 620 && pcLimit === 960 - 200, [pcH, pcLimit]);
+  const q = (appSrc.match(/WIDE_QUERY="([^"]+)"/) || [])[1];
+  const media = css.slice(css.indexOf("@media " + q));
+  check("PC：style.css と app.js の条件が同じ", !!q && css.includes("@media " + q + " {"), q);
+  check("PC：めくるボタンはスマホでは出さない", /\.page-arrow \{ display: none; \}/.test(css.slice(0, css.indexOf("@media " + q))) && /\.page-arrow \{\s*display: grid;/.test(media));
+  check("PC：メニューは真ん中の小さな窓", /#sheet-backdrop, #quit-backdrop \{ position: fixed; align-items: center; justify-content: center; \}/.test(media));
+  check("PC：色は白と黒と灰色だけ", !/#(?![0-9a-fA-F]{3}\b|[0-9a-fA-F]{6}\b)|rgba?\((?!127,127,127|0,\s*0,\s*0)/.test(media.replace(/#[a-z-]+/g, "")), media.match(/#[0-9a-fA-F]{3,6}|rgba?\([^)]*\)/g));
 }
 // 10 コメント機能は外した（2026-12-15）
 check("コメントのボタン・一覧・書く画面なし", !$(w, "reveal-comment") && !$(w, "comment-list") && !$(w, "comment-sheet-backdrop") && !w.document.querySelector(".comments"));

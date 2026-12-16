@@ -50,12 +50,19 @@ const el = {};
 
 // ---- ページ分割（既存ロジック再利用） ----
 // 本文は縦書き（2026-12-15）。1ページの高さを決めて --page-h に入れ、横幅に収まる分だけを1ページにする
+// パソコンの広い画面（マウスで操作する幅900px以上）。style.css の同じ条件と合わせる（2026-12-16）
+const WIDE_QUERY="(min-width: 900px) and (hover: hover) and (pointer: fine)";
+function isWide(){try{return !!(window.matchMedia&&window.matchMedia(WIDE_QUERY).matches);}catch(e){return false;}}
 function textLimit(){
   const app=document.getElementById("app");
   const appH=app.clientHeight, appW=app.clientWidth;
-  const pageH=Math.max(200,Math.floor(appH-48-40-36-appH*0.05));
+  let pageH=Math.max(200,Math.floor(appH-48-40-36-appH*0.05));
+  // 広い画面では1行が長くなりすぎないように、1ページの高さを620pxまでにする（文庫本の1行くらい）
+  const wide=isWide();
+  if(wide)pageH=Math.min(pageH,620);
   document.documentElement.style.setProperty("--page-h",pageH+"px");
-  return appW-56-8;
+  // 左右の余白：スマホは28pxずつ、広い画面はめくるボタンの分をあけて96pxずつ
+  return appW-(wide?192:56)-8;
 }
 function getProbe(){
   let probe=document.getElementById("page-probe");
@@ -236,6 +243,8 @@ function renderPage(){
   fillText(el["page-text"],state.pages[state.page]);
   if(isLast){const m=document.createElement("span");m.className="end-mark";m.textContent="—了—";el["page-text"].appendChild(m);}
   el["page-indicator"].textContent=state.pages.length>1?`${state.page+1} / ${state.pages.length}`:"";
+  // めくるボタン：最初のページでは「前へ」を押せないようにする。最後のページの「次へ」は読み終わりへ進む
+  const pb=document.getElementById("page-prev");if(pb)pb.disabled=state.page===0;
   renderProgress("reader");
 }
 function nextPage(){
@@ -444,10 +453,22 @@ el.reader.addEventListener("click",(e)=>{
   // 縦書きなので、右端（18%）で前のページ、それ以外（左側）で次のページ
   if(e.clientX-rect.left>rect.width*0.82)prevPage();else nextPage();
 });
+// パソコン用のめくるボタン（広い画面だけに出る）。本文のクリックと二重にめくらないよう、ここで止める
+["page-next","page-prev"].forEach((id)=>{
+  const b=document.getElementById(id);if(!b)return;
+  b.addEventListener("pointerdown",(e)=>e.stopPropagation());
+  b.addEventListener("click",(e)=>{e.stopPropagation();if(id==="page-next")nextPage();else prevPage();});
+});
+// キーボード：← とスペース・PageDown で次、→ と PageUp で前（縦書きの本と同じ向き）
 document.addEventListener("keydown",(e)=>{
-  if(el.reader.hidden)return;
-  if(e.key==="ArrowLeft"||e.key===" ")nextPage();
-  if(e.key==="ArrowRight")prevPage();
+  if(el.reader.hidden||!el["sheet-backdrop"].hidden||!el["quit-backdrop"].hidden)return;
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  let dir=0;
+  if(e.key==="ArrowLeft"||e.key===" "||e.key==="PageDown")dir=1;
+  else if(e.key==="ArrowRight"||e.key==="PageUp")dir=-1;
+  if(!dir)return;
+  e.preventDefault(); // ボタンにフォーカスがあるときに、スペースで二重にめくらないように
+  if(dir>0)nextPage();else prevPage();
 });
 el["reveal-like"].addEventListener("click",()=>{
   const s=ensureShelf(state.currentId);
