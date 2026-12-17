@@ -1,6 +1,12 @@
-# ひとくち文庫 引き継ぎメモ（2026-12-15 時点）
+# ふみくじ文庫 引き継ぎメモ（2026-12-17 時点。旧名ひとくち文庫・あとがき）
 
-公開先：https://hitokuchibunko.com/（リポジトリ smsususu/hitokuchibunko、main 直下を GitHub Pages で公開）
+公開先：https://fumikuji.com/（main 直下を GitHub Pages で公開。`CNAME` の中身は fumikuji.com）
+
+2026-12-17 に「ひとくち文庫」から「ふみくじ文庫」に改名した（同じ名前・同じ分野の先行アプリがあったため）。ドメイン fumikuji.com はエックスサーバーで本人が取得（ネームサーバーは XServer Domain、DNS は下の hitokuchibunko.com と同じ形、GitHub のドメイン確認済み）。
+hitokuchibunko.com は引き継ぎページにする：その端末の hitokuchibunko.com に残るいいね・履歴・読んだ数・記録用の番号・表示設定を `#import=…` に入れて fumikuji.com へ送る（下と同じ仕組み）。そこに記録がなく、古い smsususu.github.io/hitokuchi/ から `#import=…` 付きで来たときは、それをそのまま渡す。localStorage はドメインごとに別なので、この受け渡しがないと読者の記録は新しいドメインで空になる。
+localStorage の鍵の名前（`hitokuchi_state_v2`、`atogaki_*`）は、記録を引き継ぐために改名後もそのまま使う。変えないこと。
+
+以下は改名前の経緯：
 
 2026-12-16 に、活動紹介ページ（smsususu/smsususu.github.io）の `hitokuchi/` フォルダから、この専用リポジトリへ引っ越した。独自ドメイン hitokuchibunko.com はエックスサーバーで本人が取得。DNS：A 185.199.108.153 / .109.153 / .110.153 / .111.153、www は CNAME smsususu.github.io、GitHub のドメイン確認用 TXT（_github-pages-challenge-smsususu）。`CNAME` ファイルの中身は hitokuchibunko.com。
 古い https://smsususu.github.io/hitokuchi/ は引き継ぎページにする：端末に残るいいね・履歴・読んだ数・記録用の番号（atogaki_uid）・表示設定を `#import=…`（JSONをbase64url）に入れて新ドメインへ送り、`app.js` 先頭の importFromOldSite が「新しい側にまだ記録がないときだけ」取り込んで # を消す。
@@ -69,10 +75,10 @@ A群・B群：
 | `data.js` | 作品データ（343本）。いま使っているのはこれ |
 | `style.css` | 見た目 |
 | `manifest.webmanifest`・アイコン類・`ogp.png` | ホーム画面に追加したときのアイコンと、シェアしたときの画像 |
-| `CNAME` | 独自ドメイン（hitokuchibunko.com）。消すとドメインが外れる |
+| `CNAME` | 独自ドメイン（fumikuji.com）。消すとドメインが外れる |
 | `tools/aozora_collect.py` | 青空文庫から短い作品の候補を集めるプログラム（PCで動かす） |
 | `tools/receiver_AppsScript.gs` | 古い受け取り口のコード（上の注意を参照） |
-| `tools/test.js` | 動作試験（jsdom を使う。125項目） |
+| `tools/test.js` | 動作試験（jsdom を使う。127項目） |
 | `tools/add_ruby.py` | いまの data.js に、青空文庫の原文の読み仮名だけを足す（PCで動かす） |
 | `HANDOFF.md` | このメモ |
 

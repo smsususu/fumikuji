@@ -32,7 +32,7 @@ check("初回もホーム", visible(w).join() === "home" && !$(w, "cover"), visi
 check("初回：ボタンは「読む」", $(w, "home-random").textContent === "読む", $(w, "home-random").textContent);
 check("初回：日付あり、説明と案内なし", !$(w, "home").textContent.includes("読み終えたときだけ") && $(w, "home-date").textContent.includes("年") && !$(w, "home-help") && !$(w, "home-lead"));
 check("ホームに棚のボタンなし", !$(w, "home-liked") && !$(w, "home-history") && !$(w, "home-stats"));
-check("縦書きの題字", $(w, "home").querySelector(".home-spine-text").textContent === "ひとくち文庫");
+check("縦書きの題字", $(w, "home").querySelector(".home-spine-text").textContent === "ふみくじ文庫");
 check("今日のひとことなし", !$(w, "home-quote") && !$(w, "home").textContent.includes("今日のひとこと"));
 check("メニューの一番上が検索欄", $(w, "sheet").firstElementChild === $(w, "sheet-search") && $(w, "search-input").placeholder.includes("作者"));
 check("メニューに棚と足あと", !!$(w, "sheet-liked") && !!$(w, "sheet-history") && !!$(w, "sheet-stats"));
@@ -288,8 +288,12 @@ check("縦書きの指定", /\.page-text \{[^}]*writing-mode: vertical-rl/.test(
   const bad2 = boot({}, null, "https://hitokuchibunko.com/#import=" + enc({ v: 1, state: "[1,2]", uid: "<b>x</b>" }));
   check("引っ越し：壊れた中身は無視してホームが開く", visible(bad).join() === "home" && visible(bad2).join() === "home" && bad2.localStorage.getItem("atogaki_uid") !== "<b>x</b>" && bad2.__state.readCount === 0, [visible(bad), visible(bad2), bad2.localStorage.getItem("atogaki_uid"), bad2.__state.readCount]);
   const appSrc = fs.readFileSync(DIR + "/app.js", "utf8"), idx = fs.readFileSync(DIR + "/index.html", "utf8");
-  check("引っ越し：シェアとOGPは新しいドメイン", /SHARE_URL="https:\/\/hitokuchibunko\.com\/"/.test(appSrc) && idx.includes('content="https://hitokuchibunko.com/ogp.png"') && !/smsususu\.github\.io\/hitokuchi/.test(idx));
-  check("引っ越し：CNAME は hitokuchibunko.com", fs.existsSync(DIR + "/CNAME") && fs.readFileSync(DIR + "/CNAME", "utf8").trim() === "hitokuchibunko.com");
+  check("引っ越し：シェアとOGPは新しいドメイン", /SHARE_URL="https:\/\/fumikuji\.com\/"/.test(appSrc) && idx.includes('content="https://fumikuji.com/ogp.png"') && idx.includes('content="https://fumikuji.com/"') && !/smsususu\.github\.io\/hitokuchi/.test(idx) && !/hitokuchibunko\.com/.test(idx + appSrc));
+  check("引っ越し：CNAME は fumikuji.com", fs.existsSync(DIR + "/CNAME") && fs.readFileSync(DIR + "/CNAME", "utf8").trim() === "fumikuji.com");
+  // 改名（2026-12-17）：画面に出る名前はすべて「ふみくじ文庫」
+  const mani = JSON.parse(fs.readFileSync(DIR + "/manifest.webmanifest", "utf8"));
+  check("改名：題・アプリ名・シェアの名前", /<title>ふみくじ文庫<\/title>/.test(idx) && mani.name === "ふみくじ文庫" && mani.short_name === "ふみくじ文庫" && /title:"ふみくじ文庫"/.test(appSrc) && /ふみくじ文庫"/.test(appSrc.match(/SHARE_TEXT="[^"]*"/)[0]) && !/ひとくち文庫/.test(idx + JSON.stringify(mani) + fs.readFileSync(DIR + "/icon.svg", "utf8")));
+  check("改名：ファビコン32pxがある", fs.existsSync(DIR + "/favicon-32.png"));
 }
 // 17 パソコンの広い画面（2026-12-16）。スマホは今までどおり
 {
