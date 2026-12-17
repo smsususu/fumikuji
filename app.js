@@ -1,5 +1,5 @@
 "use strict";
-// 『ひとくち文庫』ランダム無限＋検証ログ
+// 『ふみくじ文庫』（2026-12-17 ひとくち文庫から改名）ランダム無限＋検証ログ
 // 表紙（初回のみ）→ ランダムな掌編（タップ送り）→ 開示 → 次のランダム作品（上限なし）
 const WORKS = window.ATOGAKI_WORKS || [];
 const BY_ID = new Map(WORKS.map((w) => [w.id, w]));
@@ -7,8 +7,8 @@ const STATE_KEY = "hitokuchi_state_v2";
 const LOG_KEY = "atogaki_log";
 const UID_KEY = "atogaki_uid";
 const GROUP_KEY = "atogaki_group";
-// 引っ越しの引き継ぎ（2026-12-16）。古い smsususu.github.io/hitokuchi/ の引き継ぎページが
-// 「#import=…」を付けてここへ送ってくる。この端末にまだ記録がないときだけ、いいね・履歴・読んだ数・記録用の番号などを取り込む
+// 引っ越しの引き継ぎ（2026-12-16、2026-12-17 改名で追加）。古い smsususu.github.io/hitokuchi/ と hitokuchibunko.com の引き継ぎページが
+// 「#import=…」を付けてここ（fumikuji.com）へ送ってくる。この端末にまだ記録がないときだけ、いいね・履歴・読んだ数・記録用の番号などを取り込む
 (function importFromOldSite(){
   const m=/^#import=([A-Za-z0-9_-]+)$/.exec(location.hash||"");
   if(!m)return;
@@ -482,10 +482,10 @@ el["reveal-like"].addEventListener("click",()=>{
   if(on){void btn.offsetWidth;btn.classList.add("pop");}
 });
 // シェア（開示画面）。「名前で選ばない出会い」を売りにするため、作品名・作者は伏せた文面にする。
-// 代替案: 読んだ作品への言及として作者名だけ入れる（例:「知らないまま読んだら、○○だった。ひとくち文庫」）。
+// 代替案: 読んだ作品への言及として作者名だけ入れる（例:「知らないまま読んだら、○○だった。ふみくじ文庫」）。
 //         作品名まで明かすと次の読者の出会いを奪うため、入れるなら作者名までが上限。
-const SHARE_URL="https://hitokuchibunko.com/";
-const SHARE_TEXT="タイトルも作者も知らないまま読んで、最後に明かされた。ひとくち文庫";
+const SHARE_URL="https://fumikuji.com/";
+const SHARE_TEXT="タイトルも作者も知らないまま読んで、最後に明かされた。ふみくじ文庫";
 let toastTimer=0;
 // 短い知らせは2.4秒で消える。底本・出典の詳細（long）は×ボタンで閉じるまで出しておく（2026-12-16）
 function hideToast(){clearTimeout(toastTimer);el.toast.hidden=true;}
@@ -513,7 +513,7 @@ async function copyShareText(){
 el["reveal-share"].addEventListener("click",async()=>{
   logEvent("share",{work:state.currentId});
   if(navigator.share){
-    try{await navigator.share({title:"ひとくち文庫",text:SHARE_TEXT,url:SHARE_URL});return;}
+    try{await navigator.share({title:"ふみくじ文庫",text:SHARE_TEXT,url:SHARE_URL});return;}
     catch(e){if(e&&e.name==="AbortError")return;/* 失敗時はフォールバックへ */}
   }
   const intent="https://twitter.com/intent/tweet?text="+encodeURIComponent(SHARE_TEXT+"\n"+SHARE_URL);

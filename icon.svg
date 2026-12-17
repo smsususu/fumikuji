@@ -1,5 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <rect width="512" height="512" rx="113" fill="#111"/>
+  <g transform="rotate(10 262 70)">
+    <rect x="242" y="22" width="40" height="118" fill="#fff"/>
+    <line x1="250" y1="46" x2="274" y2="46" stroke="#111" stroke-width="6"/>
+  </g>
+  <g stroke="#111" stroke-width="18" stroke-linejoin="round">
+    <polygon points="256,108 102,90 102,282 256,264" fill="#fff"/>
+    <polygon points="256,108 410,90 410,282 256,264" fill="#fff"/>
+  </g>
   <polygon points="256,108 102,90 102,282 256,264" fill="#fff"/>
   <polygon points="256,108 410,90 410,282 256,264" fill="#fff"/>
   <line x1="256" y1="108" x2="256" y2="264" stroke="#111" stroke-width="7"/>
@@ -13,6 +21,5 @@
     <line x1="286" y1="211" x2="376" y2="204"/>
     <line x1="286" y1="247" x2="376" y2="240"/>
   </g>
-  <circle cx="410" cy="90" r="40" fill="#111"/>
-  <text x="256" y="400" text-anchor="middle" font-family="'Hiragino Mincho ProN','Yu Mincho','Noto Serif CJK JP',serif" font-weight="bold" font-size="82" fill="#fff">ひとくち文庫</text>
+  <text x="256" y="400" text-anchor="middle" font-family="'Hiragino Mincho ProN','Yu Mincho','Noto Serif CJK JP',serif" font-weight="bold" font-size="80" fill="#fff">ふみくじ文庫</text>
 </svg>
