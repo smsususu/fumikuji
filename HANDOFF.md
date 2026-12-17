@@ -78,7 +78,7 @@ A群・B群：
 | `CNAME` | 独自ドメイン（fumikuji.com）。消すとドメインが外れる |
 | `tools/aozora_collect.py` | 青空文庫から短い作品の候補を集めるプログラム（PCで動かす） |
 | `tools/receiver_AppsScript.gs` | 古い受け取り口のコード（上の注意を参照） |
-| `tools/test.js` | 動作試験（jsdom を使う。127項目） |
+| `tools/test.js` | 動作試験（jsdom を使う。128項目） |
 | `tools/add_ruby.py` | いまの data.js に、青空文庫の原文の読み仮名だけを足す（PCで動かす） |
 | `HANDOFF.md` | このメモ |
 

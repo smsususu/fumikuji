@@ -294,6 +294,8 @@ check("縦書きの指定", /\.page-text \{[^}]*writing-mode: vertical-rl/.test(
   const mani = JSON.parse(fs.readFileSync(DIR + "/manifest.webmanifest", "utf8"));
   check("改名：題・アプリ名・シェアの名前", /<title>ふみくじ文庫<\/title>/.test(idx) && mani.name === "ふみくじ文庫" && mani.short_name === "ふみくじ文庫" && /title:"ふみくじ文庫"/.test(appSrc) && /ふみくじ文庫"/.test(appSrc.match(/SHARE_TEXT="[^"]*"/)[0]) && !/ひとくち文庫/.test(idx + JSON.stringify(mani) + fs.readFileSync(DIR + "/icon.svg", "utf8")));
   check("改名：ファビコン32pxがある", fs.existsSync(DIR + "/favicon-32.png"));
+  { const d = (idx.match(/<meta name="description" content="([^"]*)"/)||[])[1]||"";
+    check("説明文：短く読めることが伝わり、3か所で同じ", /分で読める短い/.test(d) && idx.includes('<meta property="og:description" content="'+d+'"') && mani.description === d); }
 }
 // 17 パソコンの広い画面（2026-12-16）。スマホは今までどおり
 {
