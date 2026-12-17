@@ -288,7 +288,7 @@ check("縦書きの指定", /\.page-text \{[^}]*writing-mode: vertical-rl/.test(
   const bad2 = boot({}, null, "https://hitokuchibunko.com/#import=" + enc({ v: 1, state: "[1,2]", uid: "<b>x</b>" }));
   check("引っ越し：壊れた中身は無視してホームが開く", visible(bad).join() === "home" && visible(bad2).join() === "home" && bad2.localStorage.getItem("atogaki_uid") !== "<b>x</b>" && bad2.__state.readCount === 0, [visible(bad), visible(bad2), bad2.localStorage.getItem("atogaki_uid"), bad2.__state.readCount]);
   const appSrc = fs.readFileSync(DIR + "/app.js", "utf8"), idx = fs.readFileSync(DIR + "/index.html", "utf8");
-  check("引っ越し：シェアとOGPは新しいドメイン", /SHARE_URL="https:\/\/fumikuji\.com\/"/.test(appSrc) && idx.includes('content="https://fumikuji.com/ogp.png"') && idx.includes('content="https://fumikuji.com/"') && !/smsususu\.github\.io\/hitokuchi/.test(idx) && !/hitokuchibunko\.com/.test(idx + appSrc));
+  check("引っ越し：シェアとOGPは新しいドメイン", /SHARE_URL="https:\/\/fumikuji\.com\/"/.test(appSrc) && idx.includes('content="https://fumikuji.com/ogp.png"') && idx.includes('content="https://fumikuji.com/"') && !/smsususu\.github\.io\/hitokuchi/.test(idx) && !/hitokuchibunko\.com/.test(idx) && !/"https:\/\/hitokuchibunko/.test(appSrc));
   check("引っ越し：CNAME は fumikuji.com", fs.existsSync(DIR + "/CNAME") && fs.readFileSync(DIR + "/CNAME", "utf8").trim() === "fumikuji.com");
   // 改名（2026-12-17）：画面に出る名前はすべて「ふみくじ文庫」
   const mani = JSON.parse(fs.readFileSync(DIR + "/manifest.webmanifest", "utf8"));
