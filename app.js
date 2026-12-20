@@ -47,7 +47,7 @@ const state = {
   shownAt: 0,
 };
 const el = {};
-["progress","menu-button","home","home-hint","home-resume","reader-back","home-random","home-essay","home-poem","stats","stats-total","stats-week","stats-streak","stats-back",
+["progress","menu-button","home","home-hint","home-intro","titlepage","titlepage-back","titlepage-title","titlepage-open","home-resume","reader-back","home-random","home-essay","home-poem","stats","stats-total","stats-week","stats-streak","stats-back",
  "library","library-heading","library-list","library-prev","library-page-info","library-next","library-back","reader","reader-head","page-text","page-indicator",
  "reveal","reveal-count","reveal-title","reveal-author","reveal-ai-label","reveal-footer","reveal-like","reveal-like-count","reveal-share","reveal-next","toast",
  "sheet-backdrop","sheet-search","search-input","sheet-home","sheet-liked","sheet-history","sheet-stats","sheet-settings","settings","settings-back","sheet-close"].forEach((id)=>{el[id]=document.getElementById(id);});
@@ -234,7 +234,9 @@ function getUid(){
 }
 function localDate(ts){const d=new Date(ts);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;}
 function loadLog(){try{return JSON.parse(localStorage.getItem(LOG_KEY)||"[]");}catch(e){return[];}}
-const LOG_SEND_TYPES=new Set(["open","show","finish","drop","like","unlike","relike","share"]);
+// 版の区別（2026-12-21）：題名の画面を挟む版は ui="cover1"。以前の版の記録には ui がない（＝旧）。全ての送信に付ける
+const UI_VER="cover1";
+const LOG_SEND_TYPES=new Set(["open","cover","show","finish","drop","like","unlike","relike","share"]);
 function logEvent(type,data){
   const event=Object.assign({t:Date.now(),type},data||{});
   try{const ev=loadLog();ev.push(event);localStorage.setItem(LOG_KEY,JSON.stringify(ev.slice(-LOG_MAX)));}catch(e){}
@@ -243,7 +245,7 @@ function logEvent(type,data){
   if(COMMENT_ENDPOINT&&!IS_DEV&&LOG_SEND_TYPES.has(type)){
     try{
       fetch(COMMENT_ENDPOINT,{method:"POST",mode:"no-cors",keepalive:true,headers:{"Content-Type":"text/plain"},
-        body:JSON.stringify({kind:"log",v:2,uid:getUid(),group:GROUP,event,from:FROM_FIRST,from_session:FROM_SESSION})}).catch(()=>{});
+        body:JSON.stringify({kind:"log",v:2,uid:getUid(),group:GROUP,event,from:FROM_FIRST,from_session:FROM_SESSION,ui:UI_VER})}).catch(()=>{});
     }catch(e){}
   }
 }
@@ -312,7 +314,7 @@ function drawNext(){
 }
 
 // ---- 画面 ----
-const SCREENS=["home","stats","settings","library","reader","reveal"];
+const SCREENS=["home","titlepage","stats","settings","library","reader","reveal"];
 function showScreen(name){
   if(el.toast&&el.toast.classList.contains("toast-long"))hideToast(); // 画面が変わったら底本・出典の詳細は閉じる
   for(const s of SCREENS)el[s].hidden=s!==name;
@@ -343,8 +345,29 @@ function startWork(id,page,mode){
 function startRandom(){
   const r=resumeFor(cardOfGenre());
   if(r&&inGenre(BY_ID.get(r.id))){startWork(r.id,r.page);return;} // 読みかけ再開（ジャンルごと）
-  startWork(drawNext(),0);
+  showTitlePage(drawNext());
 }
+// ---- 題名の画面（2026-12-21）----
+// 紙片を押す／「次の作品へ」のあと、本文の前に題名だけを縦書きで見せる。作者・字数は出さない。ここでは作品を保存・履歴に入れず、読みかけにもしない（本文を開いた時から）
+// 記録 cover は1作品1回。show は本文を開いた時（これまでどおり）
+let tpWork=null,tpShownAt=0,tpLoggedId=null;
+function titleSize(n){return n<=7?38:n<=12?32:n<=17?27:n<=22?23:19;}
+function showTitlePage(id){
+  const w=BY_ID.get(id);if(!w){startWork(id,0);return;}
+  tpWork=id;tpShownAt=Date.now();
+  const t=plainText(w.title),n=[...t].length;
+  el["titlepage-title"].textContent=t;
+  el["titlepage-title"].style.fontSize=titleSize(n)+"px";
+  showScreen("titlepage");
+  if(tpLoggedId!==id){tpLoggedId=id;logEvent("cover",{work:id});}
+  try{el["titlepage-open"].focus({preventScroll:true});}catch(e){}
+}
+function openFromTitlePage(){
+  if(!tpWork||el.titlepage.hidden)return;
+  const id=tpWork;tpWork=null;state.shownId=null;
+  startWork(id,0);
+}
+function leaveTitlePage(){tpWork=null;showHome();}
 function renderPage(){
   const work=currentWork(),isLast=state.page===state.pages.length-1;
   el["reader-head"].hidden=GROUP!=="b";
@@ -408,7 +431,7 @@ function finishWork(){
   logEvent("finish",{work:state.currentId,secs:secsSinceShown()});
   saveState();showReveal();
 }
-// 検索から選んで読んだ話：履歴と本数には入れるが、題名を伏せた読み方ではないので記録（スプレッドシート）には送らない
+// 検索から選んで読んだ話：履歴と本数には入れるが、ランダムに引いた読み方ではないので記録（スプレッドシート）には送らない
 function finishChosen(){
   const s=ensureShelf(state.currentId);
   addHistory(state.currentId);
@@ -474,7 +497,7 @@ async function fetchCounts(workId){
 function goNext(){
   if(state.mode==="reread"||state.mode==="search"){showHome();return;}
   state.shownId=null;
-  startWork(drawNext(),0);
+  showTitlePage(drawNext());
 }
 // ---- ホームと棚 ----
 // いいねした話：いいねした作品（前の版で「保存」した作品もここに含める）
@@ -522,6 +545,7 @@ function makeWorkItem(work,time){
   return item;
 }
 function showHome(){
+  tpWork=null;
   showScreen("home");
   syncHome();
 }
@@ -536,6 +560,7 @@ function latestResume(){
 function syncHome(){
   let seen=false;try{seen=!!localStorage.getItem(HINT_KEY);}catch(e){}
   el["home-hint"].hidden=seen;
+  el["home-intro"].hidden=!!latestResume(); // 読みかけがある端末には仕組みの説明を出さない（続きからと重ならないように）
   el["home-resume"].hidden=!latestResume();
 }
 const LIBRARY_PAGE_SIZE=6;
@@ -700,11 +725,11 @@ el["reveal-like"].addEventListener("click",()=>{
   btn.classList.remove("pop");
   if(on){void btn.offsetWidth;btn.classList.add("pop");}
 });
-// シェア（開示画面）。「名前で選ばない出会い」を売りにするため、作品名・作者は伏せた文面にする。
+// シェア（開示画面）。「選ばない出会い」を売りにするため、作品名・作者は書かない文面にする（題名は読む前に見えるが、シェア文には入れない）。
 // 代替案: 読んだ作品への言及として作者名だけ入れる（例:「知らないまま読んだら、○○だった。ふみくじ文庫」）。
 //         作品名まで明かすと次の読者の出会いを奪うため、入れるなら作者名までが上限。
 const SHARE_URL="https://fumikuji.com/";
-const SHARE_TEXT="タイトルも作者も知らないまま読んで、最後に明かされた。ふみくじ文庫";
+const SHARE_TEXT="本選びに疲れたら。誰が書いたか分からない短い名作に、ひとつ出会ってみませんか。";
 let toastTimer=0;
 // 短い知らせは2.4秒で消える。底本・出典の詳細（long）は×ボタンで閉じるまで出しておく（2026-12-16）
 function hideToast(){clearTimeout(toastTimer);el.toast.hidden=true;}
@@ -784,6 +809,18 @@ el["home-resume"].addEventListener("click",()=>{
   b.addEventListener("pointerup",(e)=>e.stopPropagation());
   b.addEventListener("click",(e)=>{e.stopPropagation();showHome();});
   b.addEventListener("keydown",(e)=>e.stopPropagation());
+})();
+// 題名の画面：どこかをタップ／「ひらく」／← キー・スペース・Enter で本文へ、左上の「←」・Escapeでホームへ
+(function(){
+  const sec=el.titlepage,back=el["titlepage-back"],open=el["titlepage-open"];
+  sec.addEventListener("click",()=>{if(Date.now()-tpShownAt<350)return;openFromTitlePage();}); // 紙片の二度押しで素通りしないよう、出た直後の0.35秒は受けない
+  open.addEventListener("click",(e)=>{e.stopPropagation();openFromTitlePage();});
+  back.addEventListener("click",(e)=>{e.stopPropagation();leaveTitlePage();});
+  document.addEventListener("keydown",(e)=>{
+    if(sec.hidden||!el["sheet-backdrop"].hidden||e.ctrlKey||e.metaKey||e.altKey)return;
+    if(e.key==="Escape"){e.preventDefault();leaveTitlePage();}
+    else if(e.key==="ArrowLeft"||e.key==="PageDown"){e.preventDefault();openFromTitlePage();}
+  });
 })();
 el["stats-back"].addEventListener("click",showHome);
 el["settings-back"].addEventListener("click",showHome);

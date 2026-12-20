@@ -12,12 +12,14 @@ function boot(store, tweak, url, referrer) {
   w.fetch = (u, o) => { if (o && o.body) w.sent.push(JSON.parse(o.body)); return Promise.resolve({ ok: false, json: async () => ({}) }); };
   w.navigator.clipboard = { writeText: async () => {} };
   w.HTMLElement.prototype.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 800, right: 400, bottom: 800 });
-  w.eval(scripts[0]); if (tweak) tweak(w.ATOGAKI_WORKS); w.eval(scripts[1] + ";window.__state=state;window.__split=splitIntoPages;window.__toast=showToast;window.__render=renderPage;window.__textLimit=textLimit;window.__WIDE=WIDE_QUERY;");
+  w.eval(scripts[0]); if (tweak) tweak(w.ATOGAKI_WORKS); w.eval(scripts[1] + ";window.__state=state;window.__split=splitIntoPages;window.__toast=showToast;window.__render=renderPage;window.__textLimit=textLimit;window.__WIDE=WIDE_QUERY;window.__titleSize=titleSize;");
   return w;
 }
 const dump = (w) => { const o = {}; for (let i = 0; i < w.localStorage.length; i++) { const k = w.localStorage.key(i); o[k] = w.localStorage.getItem(k); } return o; };
 const $ = (w, id) => w.document.getElementById(id);
-const visible = (w) => ["home","stats","settings","library","reader","reveal"].filter((s) => !$(w, s).hidden);
+const visible = (w) => ["home","titlepage","stats","settings","library","reader","reveal"].filter((s) => !$(w, s).hidden);
+// 紙片を押すと題名の画面が挟まる（2026-12-21）。本文を開くところまで進める
+const go = (w, id) => { $(w, id).click(); if (!$(w, "titlepage").hidden) $(w, "titlepage-open").click(); };
 let ok = 0, fail = 0;
 const check = (n, c, i) => { if (c) ok++; else { fail++; console.log("FAIL", n, i === undefined ? "" : JSON.stringify(i)); } };
 // メニューから棚を開いて件数を数える（ホームに戻る）
@@ -30,15 +32,15 @@ const tapRight = (w) => $(w, "reader").dispatchEvent(new w.MouseEvent("click", {
 let w = boot();
 check("初回もホーム", visible(w).join() === "home" && !$(w, "cover"), visible(w));
 check("ホーム：紙片は button 3枚（小説・随筆・詩）、aria-label つき", [...w.document.querySelectorAll("#home button.slip")].map((b) => b.textContent + ":" + b.getAttribute("aria-label")).join() === "小説:小説を読む,随筆:随筆を読む,詩:詩を読む");
-check("ホーム：日付なし・説明なし・「読む」ボタンなし・ジャンル名の下書きなし", !$(w, "home-date") && !/\d{4}年|（[日月火水木金土]）/.test($(w, "home").textContent) && !$(w, "home").textContent.includes("読み終えたときだけ") && !$(w, "home").querySelector(".primary-button, .cover-help, .cover-card, #cover-track") && $(w, "home").textContent.replace(/\s/g, "") === "ふみくじ文庫小説随筆詩続きからどれか1枚を、つまんで引く");
+check("ホーム：日付なし・初回の説明はちょうど2行＋ヒント・「読む」ボタンなし・ジャンル名の下書きなし", !$(w, "home-date") && !/\d{4}年|（[日月火水木金土]）/.test($(w, "home").textContent) && !$(w, "home").querySelector(".primary-button, .cover-help, .cover-card, #cover-track") && $(w, "home").textContent.replace(/\s/g, "") === "ふみくじ文庫小説随筆詩続きから選ばなくていい、誰が書いたか分からない短い名作が届きます。作者は、読み終えたときに明かされます。小説・随筆・詩から、1枚選んでタップ");
 check("ホーム：題字は上部（h1・横書き）", $(w, "home").querySelector("h1.home-title-bar").textContent === "ふみくじ文庫");
-check("ホーム：初回は続きからなし・ヒントあり", $(w, "home-resume").hidden && !$(w, "home-hint").hidden && $(w, "home-hint").textContent === "どれか1枚を、つまんで引く");
+check("ホーム：初回は続きからなし・ヒントあり", $(w, "home-resume").hidden && !$(w, "home-hint").hidden && $(w, "home-hint").querySelector(".home-hint-line").textContent === "小説・随筆・詩から、1枚選んでタップ" && !$(w, "home-intro").hidden && $(w, "home-intro").innerHTML === "選ばなくていい、<br>誰が書いたか分からない短い名作が届きます。<br>作者は、読み終えたときに明かされます。");
 check("ホームに棚のボタンなし", !$(w, "home-liked") && !$(w, "home-history") && !$(w, "home-stats"));
 check("今日のひとことなし", !$(w, "home-quote") && !$(w, "home").textContent.includes("今日のひとこと"));
 check("メニューの一番上が検索欄", $(w, "sheet-grabber").nextElementSibling === $(w, "sheet-search") && $(w, "search-input").placeholder.includes("作者"));
 check("メニューに棚と足あと", !!$(w, "sheet-liked") && !!$(w, "sheet-history") && !!$(w, "sheet-stats"));
 check("メニューに表紙なし", !$(w, "sheet-cover"));
-$(w, "home-random").click();
+go(w, "home-random");
 check("読む→本文", visible(w).join() === "reader", visible(w));
 const first = w.__state.currentId;
 if (w.__state.pages.length > 1) tap(w);
@@ -68,7 +70,7 @@ $(w, "menu-button").click(); $(w, "sheet-stats").click();
 check("足あと", visible(w).join() === "stats" && $(w, "stats-total").textContent === "1" && $(w, "stats-week").textContent === "1" && $(w, "stats-streak").textContent === "1", [$(w, "stats-total").textContent, $(w, "stats-week").textContent, $(w, "stats-streak").textContent]);
 $(w, "stats-back").click();
 check("いいね棚1本", shelfCount(w, "liked") === 1);
-$(w, "home-random").click();
+go(w, "home-random");
 check("新しい作品", visible(w).join() === "reader" && w.__state.currentId !== first);
 
 // 4 メニューからホーム→ボタン表記
@@ -85,7 +87,7 @@ check("読み返し", visible(w).join() === "reader" && w.__state.mode === "rere
 // 6 表紙を一度見た古い端末（読みかけなし）
 w = boot({ hitokuchi_cover_seen: "1" });
 check("古い端末・状態なし→ホーム・続きからなし", visible(w).join() === "home" && $(w, "home-resume").hidden);
-$(w, "home-random").click();
+go(w, "home-random");
 check("→本文", visible(w).join() === "reader");
 // 7 読書履歴・いいねだけ・結果コピーなし（2026-12-15）
 w = boot(store);
@@ -102,7 +104,7 @@ w.document.querySelector(".library-item").click();
 check("履歴から読み返し", visible(w).join() === "reader" && w.__state.mode === "reread" && w.__state.currentId === first);
 // 「この作品をやめる」は廃止（2026-12-20）：ボタンも確認ダイアログもない。メニューの「ホーム」で離脱でき、読みかけは残る
 w = boot();
-$(w, "home-random").click();
+go(w, "home-random");
 const a1 = w.__state.currentId;
 check("やめるボタン・確認ダイアログがない", !$(w, "sheet-quit") && !$(w, "quit-backdrop") && !/dropWork|canQuit/.test(require("fs").readFileSync(DIR + "/app.js", "utf8")));
 $(w, "menu-button").click(); $(w, "sheet-home").click();
@@ -135,7 +137,7 @@ check("検索から読み終える→履歴に入り、ホームへ戻るボタ�
 check("検索から読んだ話は記録に送らない", !w.sent.some((e) => e.event && (e.event.type === "show" || e.event.type === "finish")), w.sent.map((e) => e.event && e.event.type));
 // 読み仮名：「｜親字《よみ》」は <ruby> で出し、字数や送る記録には読み仮名を入れない
 w = boot({ hitokuchi_cover_seen: "1" }, (ws) => { const x = ws[0]; x.body = "一人の｜下人《げにん》が、｜羅生門《らしょうもん》の下で雨やみを待っていた。<b>字</b>はそのまま。" + x.body; ws.length = 1; });
-w.sent.length = 0; $(w, "home-random").click();
+w.sent.length = 0; go(w, "home-random");
 const rubies = [...$(w, "page-text").querySelectorAll("ruby")];
 check("読み仮名を ruby で出す", rubies.length === 2 && rubies[0].querySelector("rt").textContent === "げにん" && rubies[0].firstChild.textContent === "下人" && !$(w, "page-text").textContent.includes("｜") && !$(w, "page-text").textContent.includes("《"), rubies.map((r) => r.outerHTML));
 tap(w);
@@ -144,7 +146,7 @@ const showEv = w.sent.find((e) => e.event && e.event.type === "show");
 check("記録の字数は読み仮名を除く", showEv && showEv.event.chars === w.ATOGAKI_WORKS[0].body.replace(/｜([^《]*)《[^》]*》/g, "$1").length, showEv && showEv.event);
 // 8 いいねは押す／外す、回数表示なし、本文へは左タップ（2026-12-15）
 w = boot({ hitokuchi_cover_seen: "1" });
-$(w, "home-random").click();
+go(w, "home-random");
 guard = 0; while (!$(w, "reader").hidden && guard++ < 500) tap(w);
 check("開示へ", visible(w).join() === "reveal");
 check("回数表示なし", !$(w, "reveal").textContent.includes("/10") && !$(w, "reveal-back"));
@@ -189,7 +191,7 @@ check("右タップで本文へ", visible(w).join() === "reader" && $(w, "progre
   check("縦書き：読み仮名の語は割らない", pages.every((p) => !/｜[^《]*$/.test(p) && !/^[^｜]*《/.test(p)));
   check("縦書き：最後のページに「了」の余白", width(pages[pages.length - 1] + "\n\n—了—") <= limit);
   // 右端タップで前のページ、左矢印で次
-  v.document.querySelector("#home-random").click();
+  go(v, "home-random");
   tap(v); const p1 = v.__state.page; tapRight(v);
   check("縦書き：左で次・右で前", p1 === 1 && v.__state.page === 0, [p1, v.__state.page]);
   v.document.dispatchEvent(new v.KeyboardEvent("keydown", { key: "ArrowLeft" }));
@@ -218,12 +220,12 @@ check("縦書きの指定", /\.page-text \{[^}]*writing-mode: vertical-rl/.test(
   check("読み仮名：外すと記号が残らない", ws.every((x) => !/[｜《》]/.test(strip(x.body))));
   check("読み仮名：字数は読み仮名を除いた数", ws.every((x) => Math.abs(x.chars - strip(x.body).replace(/\s/g, "").length) <= 0), ws.filter((x) => x.chars !== strip(x.body).replace(/\s/g, "").length).map((x) => x.id).slice(0, 3));
   const r = ws.find((x) => /｜/.test(x.body));
-  v.__state.bag = [r.id]; v.document.querySelector("#home-random").click();
+  v.__state.bag = [r.id]; go(v, "home-random");
   let found = false, g = 0;
   while (!$(v, "reader").hidden && g++ < 200) { if ($(v, "page-text").querySelector("ruby rt")) { found = true; break; } tap(v); }
   check("読み仮名：本文に ruby で出る", found && !$(v, "page-text").textContent.includes("《"));
   const k = boot({ hitokuchi_cover_seen: "1" }), kw = k.ATOGAKI_WORKS.find((x) => /^[^。]*／＼/.test(x.body));
-  k.__state.bag = [kw.id]; k.document.querySelector("#home-random").click();
+  k.__state.bag = [kw.id]; go(k, "home-random");
   check("繰り返し記号は縦書き用で出す", $(k, "page-text").textContent.includes("〳〵") && !$(k, "page-text").textContent.includes("／＼"), $(k, "page-text").textContent.slice(0, 40));
 }
 // 13 読み切りだけにした（2026-12-15。続き物・前書き類など32本を外した）
@@ -242,7 +244,7 @@ check("縦書きの指定", /\.page-text \{[^}]*writing-mode: vertical-rl/.test(
   check("外した作品を読みかけでもホームが開く", visible(u).join() === "home" && $(u, "home-resume").hidden, [visible(u), $(u, "home-resume").hidden]);
   check("外した作品は履歴・いいねの一覧に出ない", shelfCount(u, "history") === 1 && shelfCount(u, "liked") === 1);
   check("読んだ数はそのまま", u.__state.readCount === 5);
-  $(u, "home-random").click();
+  go(u, "home-random");
   check("外した作品は次に出ない", visible(u).join() === "reader" && ids.has(u.__state.currentId), u.__state.currentId);
 }
 // 14 追加作品を取り込んだ（2026-12-16。Museの追加272本から89本、1作者20本まで・1200字まで）
@@ -255,14 +257,14 @@ check("縦書きの指定", /\.page-text \{[^}]*writing-mode: vertical-rl/.test(
   check("追加：日記の断片（無題）・問いの見えない答えは入れない", !ws.some((x) => /^無題（[三四五十一]+）$/.test(x.title) || x.title === "心ひとつ"));
   check("追加：形がそろう", ws.every((x) => ["id","title","author","ai","chars","ndc","card","footer","body"].every((k) => k in x) && /底本/.test(x.footer)));
   const longest = ws.reduce((a, b) => (b.chars > a.chars ? b : a));
-  v.__state.bag = [longest.id]; v.document.querySelector("#home-random").click();
+  v.__state.bag = [longest.id]; go(v, "home-random");
   let g = 0; while (!$(v, "reader").hidden && g++ < 300) tap(v);
   check("追加：いちばん長い作品も最後まで読めて題名が出る", $(v, "reader").hidden && $(v, "reveal-title").textContent === longest.title, [longest.title, longest.chars, g]);
 }
 // 15 底本・出典の詳細は×で閉じる（2026-12-16）
 {
   const v = boot({ hitokuchi_cover_seen: "1" });
-  v.__state.bag = [v.ATOGAKI_WORKS[0].id]; v.document.querySelector("#home-random").click();
+  v.__state.bag = [v.ATOGAKI_WORKS[0].id]; go(v, "home-random");
   let g = 0; while (!$(v, "reader").hidden && g++ < 300) tap(v);
   $(v, "reveal-footer").click();
   const t = $(v, "toast"), x = $(v, "toast-close");
@@ -270,7 +272,7 @@ check("縦書きの指定", /\.page-text \{[^}]*writing-mode: vertical-rl/.test(
   x.click();
   check("出典：×で閉じる・感想画面のまま", t.hidden && visible(v).join() === "reveal", visible(v));
   $(v, "reveal-footer").click(); $(v, "reveal-next").click();
-  check("出典：次の作品へ進むと詳細は閉じる", t.hidden && visible(v).join() === "reader");
+  check("出典：次の作品へ進むと詳細は閉じる（題名の画面へ）", t.hidden && visible(v).join() === "titlepage");
   v.__toast("シェア文をコピーしました");
   check("出典：短い知らせには×を付けない", !t.hidden && !$(v, "toast-close") && !t.classList.contains("toast-long"));
 }
@@ -296,10 +298,10 @@ check("縦書きの指定", /\.page-text \{[^}]*writing-mode: vertical-rl/.test(
   check("引っ越し：CNAME は fumikuji.com", fs.existsSync(DIR + "/CNAME") && fs.readFileSync(DIR + "/CNAME", "utf8").trim() === "fumikuji.com");
   // 改名（2026-12-17）：画面に出る名前はすべて「ふみくじ文庫」
   const mani = JSON.parse(fs.readFileSync(DIR + "/manifest.webmanifest", "utf8"));
-  check("改名：題・アプリ名・シェアの名前", /<title>ふみくじ文庫<\/title>/.test(idx) && mani.name === "ふみくじ文庫" && mani.short_name === "ふみくじ文庫" && /title:"ふみくじ文庫"/.test(appSrc) && /ふみくじ文庫"/.test(appSrc.match(/SHARE_TEXT="[^"]*"/)[0]) && !/ひとくち文庫/.test(idx + JSON.stringify(mani) + fs.readFileSync(DIR + "/icon.svg", "utf8")));
+  check("改名：題・アプリ名・シェアの名前", /<title>ふみくじ文庫｜本選びに疲れたら、1本だけ引く短い名作<\/title>/.test(idx) && mani.name === "ふみくじ文庫" && mani.short_name === "ふみくじ文庫" && /title:"ふみくじ文庫"/.test(appSrc) && appSrc.includes('SHARE_TEXT="本選びに疲れたら。誰が書いたか分からない短い名作に、ひとつ出会ってみませんか。"') && !/ひとくち文庫/.test(idx + JSON.stringify(mani) + fs.readFileSync(DIR + "/icon.svg", "utf8")));
   check("改名：ファビコン32pxがある", fs.existsSync(DIR + "/favicon-32.png"));
   { const d = (idx.match(/<meta name="description" content="([^"]*)"/)||[])[1]||"";
-    check("説明文：短く読めることが伝わり、3か所で同じ", /分で読める短い/.test(d) && idx.includes('<meta property="og:description" content="'+d+'"') && mani.description === d); }
+    check("説明文：短く読めることが伝わり、3か所で同じ", /疲れていませんか/.test(d) && /思いがけない出会い/.test(d) && [...d].length === 104 && !/タイトルも|伏せて/.test(d) && idx.includes('<meta property="og:description" content="'+d+'"') && mani.description === d); }
 }
 // 17 パソコンの広い画面（2026-12-16）。スマホは今までどおり
 {
@@ -307,7 +309,7 @@ check("縦書きの指定", /\.page-text \{[^}]*writing-mode: vertical-rl/.test(
   const css = fs.readFileSync(DIR + "/style.css", "utf8"), appSrc = fs.readFileSync(DIR + "/app.js", "utf8");
   const v = boot({ hitokuchi_cover_seen: "1" });
   const long = v.ATOGAKI_WORKS.reduce((a, b) => (b.chars > a.chars ? b : a));
-  v.__state.bag = [long.id]; $(v, "home-random").click();
+  v.__state.bag = [long.id]; go(v, "home-random");
   v.__state.pages = ["一。", "二。", "三。", "四。"]; v.__state.page = 0; v.__render();
   check("PC：最初のページでは「前へ」を押せない", $(v, "page-prev").disabled === true);
   $(v, "page-next").click();
@@ -345,7 +347,7 @@ check("縦書きの指定", /\.page-text \{[^}]*writing-mode: vertical-rl/.test(
 // 18 感想画面から → キーで本文に戻る（2026-12-16、本人の報告）
 {
   const v = boot({ hitokuchi_cover_seen: "1" });
-  v.__state.bag = [v.ATOGAKI_WORKS[0].id]; $(v, "home-random").click();
+  v.__state.bag = [v.ATOGAKI_WORKS[0].id]; go(v, "home-random");
   let g = 0; while (!$(v, "reader").hidden && g++ < 300) tap(v);
   const last = v.__state.pages.length - 1;
   const key = (k, o) => v.document.dispatchEvent(new v.KeyboardEvent("keydown", Object.assign({ key: k, cancelable: true }, o || {})));
@@ -376,19 +378,19 @@ check("感想を送らない", !sent.some((b) => b.kind === "comment"));
   check("ホーム：カルーセル（カード・トラック・点）は撤去済み", !v.document.querySelector(".cover-card, #cover-track, .cover-dot, .home-spine, .cover-start, #cover-stage"));
   check("ジャンル：メニューに選択がない", v.document.querySelectorAll('input[name="genre"]').length === 0);
   check("ジャンル：保存の鍵は触る前は空", v.localStorage.getItem("hitokuchi_genre") === null);
-  $(v, "home-poem").click();
+  go(v, "home-poem");
   check("詩の紙片：ジャンルが詩に保存される", v.localStorage.getItem("hitokuchi_genre") === "詩");
   check("詩：読む→本文", visible(v).join() === "reader" && v.ATOGAKI_WORKS.find((x) => x.id === v.__state.currentId).genre === "詩");
   check("ジャンル：詩の袋は詩だけ", v.__state.bag.length > 0 && v.__state.bag.every((id) => v.ATOGAKI_WORKS.find((x) => x.id === id).genre === "詩"));
   check("詩：読みかけは詩集の側に保存", JSON.parse(v.localStorage.getItem("hitokuchi_resume_v1")).poem.id === v.__state.currentId);
   {
     const e = boot({ hitokuchi_cover_seen: "1" });
-    $(e, "home-essay").click();
+    go(e, "home-essay");
     const cw = e.ATOGAKI_WORKS.find((x) => x.id === e.__state.currentId);
     check("随筆の紙片：ジャンル保存・随筆だけ", e.localStorage.getItem("hitokuchi_genre") === "随筆" && visible(e).join() === "reader" && cw.genre === "随筆" && e.__state.bag.every((id) => e.ATOGAKI_WORKS.find((x) => x.id === id).genre === "随筆"));
     check("随筆：読みかけは随筆の側に保存", JSON.parse(e.localStorage.getItem("hitokuchi_resume_v1")).essay.id === e.__state.currentId);
     const n = boot({ hitokuchi_cover_seen: "1" });
-    $(n, "home-random").click();
+    go(n, "home-random");
     check("小説の紙片：小説だけ", n.ATOGAKI_WORKS.find((x) => x.id === n.__state.currentId).genre === "小説" && n.__state.bag.every((id) => n.ATOGAKI_WORKS.find((x) => x.id === id).genre === "小説"));
     check("ホームに矢印キーの切り替えはない", (() => { const m = boot({ hitokuchi_cover_seen: "1" }); for (const k of ["ArrowLeft", "ArrowRight"]) m.document.dispatchEvent(new m.KeyboardEvent("keydown", { key: k })); return m.localStorage.getItem("hitokuchi_genre") === null && visible(m).join() === "home"; })());
   }
@@ -404,7 +406,7 @@ check("感想を送らない", !sent.some((b) => b.kind === "comment"));
     sl.click(); // 離した位置が外なら click は来ないが、来ても開かない
     check("紙片：外れた離しでは開かない", visible(z).join() === "home" && z.localStorage.getItem("hitokuchi_genre") === null && z.localStorage.getItem("hitokuchi_home_hint_v1") === null);
     pev(sl, "pointerdown", 140, 300); pev(sl, "pointerup", 140, 300); sl.click();
-    check("紙片：内側で離すと確定して開く", visible(z).join() === "reader" && !sl.classList.contains("is-down") && z.localStorage.getItem("hitokuchi_genre") === "随筆");
+    check("紙片：内側で離すと確定して開く（まず題名の画面）", visible(z).join() === "titlepage" && !sl.classList.contains("is-down") && z.localStorage.getItem("hitokuchi_genre") === "随筆");
     const css1 = fs.readFileSync(DIR + "/style.css", "utf8");
     check("紙片：持ち上げは transform 0.3秒、reduced-motion では省略", /\.slip \{[^}]*transition: transform 0\.3s/.test(css1) && /prefers-reduced-motion: reduce\) \{ \.slip \{ transition: none; \} \.slip\.is-down \{ transform: none;/.test(css1));
     check("紙片：大きさ（幅96×高さ290）", /\.slip \{[^}]*width: 96px; height: 290px/.test(css1));
@@ -415,7 +417,7 @@ check("感想を送らない", !sent.some((b) => b.kind === "comment"));
     check("ヒント：初回は出る（13px以上）", !h.document.getElementById("home-hint").hidden && /\.home-hint \{[^}]*font-size: (1[3-9]|[2-9]\d)px/.test(fs.readFileSync(DIR + "/style.css", "utf8")));
     $(h, "menu-button").click(); $(h, "sheet-home").click();
     check("ヒント：タップするまでは出続ける", !$(h, "home-hint").hidden);
-    $(h, "home-poem").click();
+    go(h, "home-poem");
     check("ヒント：タップで鍵が保存される", h.localStorage.getItem("hitokuchi_home_hint_v1") === "1");
     $(h, "menu-button").click(); $(h, "sheet-home").click();
     check("ヒント：ホームに戻っても出ない", $(h, "home-hint").hidden);
@@ -433,7 +435,7 @@ check("感想を送らない", !sent.some((b) => b.kind === "comment"));
   }
   // 本文の「←」：ホームへ戻る
   {
-    const b = boot(); $(b, "home-random").click();
+    const b = boot(); go(b, "home-random");
     const bk = $(b, "reader-back"), pageBefore = b.__state.page;
     check("本文：左上に「←」（button・aria-label・44px以上の規則）", bk.tagName === "BUTTON" && bk.getAttribute("aria-label") === "ホームに戻る" && bk.closest("#reader") && /\.reader-back \{[^}]*width: 44px; height: 44px/.test(fs.readFileSync(DIR + "/style.css", "utf8")));
     bk.click();
@@ -447,7 +449,7 @@ check("感想を送らない", !sent.some((b) => b.kind === "comment"));
     check("メニュー：開くとシートが表示（aria-expanded）", !$(m, "sheet-backdrop").hidden && $(m, "menu-button").getAttribute("aria-expanded") === "true");
   }
   const a = boot({ hitokuchi_cover_seen: "1" });
-  $(a, "home-random").click();
+  go(a, "home-random");
   check("小説の紙片：抽選に詩は出ない", a.ATOGAKI_WORKS.find((x) => x.id === a.__state.currentId).genre !== "詩");
 }
 // 本棚（保存のみ）と、読書履歴の日付ごとの一覧
@@ -558,7 +560,7 @@ check("感想を送らない", !sent.some((b) => b.kind === "comment"));
   const d1 = boot({}, null, B + "?dev=1");
   check("dev：?dev=1 で鍵が保存される", d1.localStorage.getItem("hitokuchi_dev_v1") === "1");
   check("dev：開発用では送信が0件（open）", d1.sent.length === 0, d1.sent.length);
-  $(d1, "home-random").click(); tap(d1); let g1 = 0; while (!$(d1, "reader").hidden && g1++ < 500) tap(d1);
+  go(d1, "home-random"); tap(d1); let g1 = 0; while (!$(d1, "reader").hidden && g1++ < 500) tap(d1);
   const lk = $(d1, "reveal-like"); if (lk) { lk.click(); lk.click(); lk.click(); }
   check("dev：読んで保存しても送信0件、通常の動作は続く", d1.sent.length === 0 && d1.__state.readCount >= 1 && JSON.parse(d1.localStorage.getItem("atogaki_log")).some((e) => e.type === "open"), [d1.sent.length, d1.__state.readCount]);
   check("dev：印が出る（13px以上・文字dev）", !!$(d1, "dev-badge") && $(d1, "dev-badge").textContent === "dev" && parseInt(/font:\s*(\d+)px/.exec($(d1, "dev-badge").style.cssText)[1], 10) >= 13);
@@ -587,9 +589,102 @@ check("感想を送らない", !sent.some((b) => b.kind === "comment"));
   const f3 = boot(dump(f1), null, B + "?from=instagram");
   check("from：初回の経路は上書きしない・from_session は今回", f3.sent[0].from === "threads" && f3.sent[0].from_session === "instagram" && f3.localStorage.getItem("hitokuchi_from_v1") === "threads", [f3.sent[0].from, f3.sent[0].from_session]);
   check("from：初回の経路は以後の記録にも付く", boot(dump(f1), null, B).sent[0].from === "threads");
-  $(f1, "home-random").click();
+  go(f1, "home-random");
   check("from：show などの記録にも付く", f1.sent.length > 1 && f1.sent.every((e) => e.from === "threads" && "from_session" in e), f1.sent.length);
   check("個人情報：参照元のパス・クエリは入らない", !JSON.stringify(f2.sent).includes("xyz") && !JSON.stringify(f2.sent).includes("utm"));
+}
+// ---- 集客開始：noindex を外す・初回の説明・題名の画面（2026-12-21、版 20261221-2）----
+{
+  const idx = fs.readFileSync(DIR + "/index.html", "utf8"), css = fs.readFileSync(DIR + "/style.css", "utf8");
+  check("noindex：index.html に noindex／robots の meta がない", !/noindex/i.test(idx) && !/<meta[^>]+name="(robots|googlebot)"/i.test(idx));
+  check("noindex：robots.txt に Disallow がない（無ければ全許可）", !fs.existsSync(DIR + "/robots.txt") || !/Disallow:\s*\//.test(fs.readFileSync(DIR + "/robots.txt", "utf8")));
+  const ttl = (idx.match(/<title>([^<]*)<\/title>/) || [])[1] || "";
+  check("title：新文言（30字以内・題名は伏せるとは書かない）", ttl === "ふみくじ文庫｜本選びに疲れたら、1本だけ引く短い名作" && [...ttl].length <= 30 && !/題名も|タイトルも/.test(ttl), ttl);
+  check("og:title は title と別の指定文言", idx.includes('<meta property="og:title" content="ふみくじ文庫｜誰が書いたか分からない、短い名作">') && !/タイトルも作者も/.test(idx));
+  check("版：index.html の ?v は 20261221-4 にそろう", (idx.match(/\?v=([0-9-]+)/g) || []).every((x) => x === "?v=20261221-4") && (idx.match(/\?v=/g) || []).length === 3);
+
+  // 初回の説明：初回だけ。紙片を一度タップしたら以後は出さない。読みかけのある端末には出さない（続きからと重ならない）
+  const f1 = boot();
+  check("説明：初回は出る（2文＝375幅では3行・13px以上・白黒）", !$(f1, "home-hint").hidden && !$(f1, "home-intro").hidden && $(f1, "home-intro").querySelectorAll("br").length === 2 && /\.home-intro \{[^}]*font-size: (1[3-9]|[2-9]\d)px/.test(css) && !/\.home-hint[^{]*\{[^}]*#[0-9a-fA-F]{3,6}/.test(css));
+  go(f1, "home-random");
+  const f2 = boot(dump(f1));
+  check("説明：2回目以降は出ない（静かなホーム）", $(f2, "home-hint").hidden && f2.localStorage.getItem("hitokuchi_home_hint_v1") === "1");
+  const resId = f1.ATOGAKI_WORKS.find((x) => x.genre === "小説").id;
+  const f3 = boot({ hitokuchi_resume_v1: JSON.stringify({ bunko: { id: resId, page: 0, t: 5 } }) });
+  check("説明：読みかけのある端末（ヒント未表示）には仕組みの説明を出さない", $(f3, "home-intro").hidden && !$(f3, "home-hint").hidden && !$(f3, "home-resume").hidden);
+
+  // 題名の画面
+  const pick = (ws) => ws.filter((x) => x.genre === "随筆" && !x.title.includes(x.author) && x.author.length >= 2 && !x.title.includes(x.author.slice(0, 2)))[0];
+  const t0 = boot(), tw = pick(t0.ATOGAKI_WORKS);
+  const t = boot({}, null, "https://example.test/hitokuchi/?from=threads");
+  t.__state.bag = [tw.id]; t.__state.genre = "随筆";
+  t.localStorage.setItem("hitokuchi_genre", "随筆");
+  t.sent.length = 0;
+  $(t, "home-essay").click();
+  check("題名の画面：紙片を押すと題名の画面（本文でも開示でもない）", visible(t).join() === "titlepage", visible(t));
+  const full = t.document.documentElement.outerHTML + t.document.body.textContent + JSON.stringify(dump(t));
+  check("題名の画面：題名だけ（ひらく・←以外の文字なし）", $(t, "titlepage").textContent.replace(/\s/g, "") === tw.title.replace(/\s/g, "") + "ひらく" && $(t, "titlepage-title").textContent === tw.title.replace(/｜([^《]*)《[^》]*》/g, "$1"), $(t, "titlepage").textContent);
+  check("題名の画面：作者名が DOM・テキスト・保存のどこにもない", !full.includes(tw.author) && !/AI/.test($(t, "titlepage").textContent), tw.author);
+  check("題名の画面：字数・ページ・本文の手がかりが出ない", !/\d/.test($(t, "titlepage").textContent) && !t.document.querySelector("#titlepage .page-indicator, #titlepage .reader-head") && !t.document.getElementById("page-text").textContent);
+  const st0 = JSON.parse(t.localStorage.getItem("hitokuchi_state_v2") || "{}");
+  check("題名の画面：履歴・読んだ数・保存・読みかけに入れない", t.__state.history.length === 0 && t.__state.readCount === 0 && !(st0.history || []).length && !t.localStorage.getItem("hitokuchi_resume_v1") && !(tw.id in t.__state.shelf) && !(t.localStorage.getItem("hitokuchi_state_v2") || "").includes(tw.id), dump(t));
+  check("題名の画面：縦書き・中央・44px以上・アニメ0.4秒・reduced-motion で省略", /\.tp-title \{[^}]*writing-mode: vertical-rl/.test(css) && /\.tp-title \{[^}]*animation: tp-fade 0\.4s/.test(css) && /prefers-reduced-motion: reduce\) \{ \.tp-title \{ animation: none; \} \}/.test(css) && /\.tp-open \{[^}]*min-height: 44px/.test(css) && /\.reader-back \{[^}]*width: 44px; height: 44px/.test(css) && $(t, "titlepage-back").classList.contains("reader-back") && $(t, "titlepage-open").textContent === "ひらく");
+  const coverEv = t.sent.filter((e) => e.event.type === "cover");
+  check("記録：cover を1回送る（作品id付き）・show はまだ送らない", coverEv.length === 1 && coverEv[0].event.work === tw.id && !t.sent.some((e) => e.event.type === "show"), t.sent.map((e) => e.event.type));
+  // 出た直後のタップは受けない（二度押し対策）。0.35秒あとのタップで本文へ
+  $(t, "titlepage").click();
+  check("題名の画面：出た直後のタップでは素通りしない", visible(t).join() === "titlepage");
+  const realNow = Date.now; t.Date.now = () => realNow() + 1000;
+  $(t, "titlepage").click();
+  check("題名の画面：タップで本文へ・show はこの時に送る（1回）", visible(t).join() === "reader" && t.__state.currentId === tw.id && t.sent.filter((e) => e.event.type === "show").length === 1, visible(t));
+  check("本文を開いた時から読みかけに入る", JSON.parse(t.localStorage.getItem("hitokuchi_resume_v1")).essay.id === tw.id);
+  let gg = 0; while (!$(t, "reader").hidden && gg++ < 500) tap(t);
+  check("読了→開示で作者名が出る", visible(t).join() === "reveal" && $(t, "reveal-author").textContent === tw.author && $(t, "reveal-title").textContent === tw.title);
+  const order = t.sent.map((e) => e.event.type).filter((x) => ["open", "cover", "show", "finish"].includes(x));
+  check("記録の段階：open → cover → show → finish", order.join() === "open,cover,show,finish" || order.join() === "cover,show,finish", order);
+  check("記録：全ての送信に ui=cover1（既存の項目・from は変わらない）", t.sent.length >= 3 && t.sent.every((e) => e.ui === "cover1" && e.kind === "log" && e.v === 2 && e.from === "threads" && "from_session" in e && typeof e.uid === "string" && e.group === "a"), t.sent.map((e) => e.ui));
+  const lk = $(t, "reveal-like"); lk.click();
+  check("記録：like などにも ui が付く", t.sent.some((e) => e.event.type === "like" && e.ui === "cover1"));
+  // 開示のあと「次の作品へ」も題名の画面（作者は出さない）
+  $(t, "reveal-next").click();
+  check("次の作品へ：題名の画面を挟む・次の作品の作者は出ない", visible(t).join() === "titlepage" && $(t, "titlepage-title").textContent !== tw.title && t.sent.filter((e) => e.event.type === "cover").length === 2);
+  // ← でホームへ：読んだことにしない・次に紙片を押すと別の作品
+  t.Date.now = realNow;
+  const nextId = t.__state.bag.length, hist0 = t.__state.history.length, rc0 = t.__state.readCount;
+  $(t, "titlepage-back").click();
+  check("←：ホームに戻る・履歴と読んだ数は増えない", visible(t).join() === "home" && t.__state.history.length === hist0 && t.__state.readCount === rc0 && !$(t, "titlepage-back").closest("section").querySelector(".page-text"));
+  const covered = t.sent.filter((e) => e.event.type === "cover").map((e) => e.event.work);
+  const shownBack = t.sent.filter((e) => e.event.type === "show").length;
+  $(t, "home-essay").click();
+  const covered2 = t.sent.filter((e) => e.event.type === "cover").map((e) => e.event.work);
+  check("←のあと紙片を押すと別の作品の題名（show は増えない）・cover は同じ作品で2回送らない", visible(t).join() === "titlepage" && covered2.length === 3 && new Set(covered2).size === 3 && t.sent.filter((e) => e.event.type === "show").length === shownBack, covered2);
+  // 再読み込み：題名の画面は復元されず、ホームから（DOM に作者は無い）
+  const rl = boot(dump(t));
+  check("再読み込み：ホームから始まり題名の画面は復元されない・作者名なし", visible(rl).join() === "home" && !/./.test($(rl, "titlepage-title").textContent) && !rl.document.documentElement.outerHTML.includes(tw.author) && !JSON.stringify(dump(rl)).includes(tw.author));
+  // 読みかけ：「続きから」「読みかけのあるジャンルの紙片」は題名の画面を挟まない
+  const rs = boot({ hitokuchi_resume_v1: JSON.stringify({ bunko: { id: resId, page: 0, t: 5 } }) });
+  $(rs, "home-resume").click();
+  check("続きから：題名の画面を挟まず本文へ", visible(rs).join() === "reader" && rs.__state.currentId === resId);
+  const rs2 = boot({ hitokuchi_resume_v1: JSON.stringify({ bunko: { id: resId, page: 0, t: 5 } }) });
+  rs2.sent.length = 0; $(rs2, "home-random").click();
+  check("読みかけのジャンルの紙片：題名の画面を挟まず再開（cover は送らない）", visible(rs2).join() === "reader" && !rs2.sent.some((e) => e.event.type === "cover"));
+  // キー
+  const kb = boot(); $(kb, "home-poem").click();
+  kb.document.dispatchEvent(new kb.KeyboardEvent("keydown", { key: "Escape", cancelable: true }));
+  check("題名の画面：Escape でホームへ", visible(kb).join() === "home");
+  $(kb, "home-poem").click();
+  kb.document.dispatchEvent(new kb.KeyboardEvent("keydown", { key: "ArrowLeft", cancelable: true }));
+  check("題名の画面：← キーで本文へ（パソコン）", visible(kb).join() === "reader");
+  // ルビ付きの題名・長い題名
+  const rb = boot({}, (ws) => { ws[0].title = "｜下人《げにん》の行方"; ws[0].genre = "小説"; });
+  rb.__state.bag = [rb.ATOGAKI_WORKS[0].id]; $(rb, "home-random").click();
+  check("題名：ルビは除いた形で出す", $(rb, "titlepage-title").textContent === "下人の行方" && !$(rb, "titlepage-title").querySelector("ruby"), $(rb, "titlepage-title").textContent);
+  const sizes = [1, 7, 8, 12, 13, 17, 18, 22, 25].map((n) => parseInt(rb.__titleSize(n), 10));
+  check("題名：長いほど字を小さくし、2列に収める大きさの表", sizes.every((x, i) => !i || x <= sizes[i - 1]) && sizes[0] >= 30 && sizes[8] >= 16, sizes);
+  // 開発用：題名の画面を経ても送信0件
+  const dv = boot({}, null, "https://example.test/hitokuchi/?dev=1");
+  go(dv, "home-random"); gg = 0; while (!$(dv, "reader").hidden && gg++ < 500) tap(dv);
+  check("開発用：題名の画面・本文・開示のどれも送信0件", dv.sent.length === 0 && visible(dv).join() === "reveal");
 }
 {
   const v = boot({ hitokuchi_cover_seen: "1" }), root = v.document.documentElement, fs0 = require("fs");

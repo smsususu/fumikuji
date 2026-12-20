@@ -1042,7 +1042,10 @@ html, body { position: fixed; inset: 0; width: 100%; height: 100%; overscroll-be
 .home-resume[hidden], .home-hint[hidden] { display: none; }
 .home-resume:active { opacity: 0.7; }
 .home-resume:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
-.home-hint { position: absolute; left: 0; right: 0; bottom: calc(24px + env(safe-area-inset-bottom)); text-align: center; font-size: 14px; letter-spacing: 0.1em; color: var(--muted); }
+.home-hint { position: absolute; left: 0; right: 0; bottom: calc(20px + env(safe-area-inset-bottom)); text-align: center; font-size: 14px; letter-spacing: 0.1em; color: var(--muted); }
+.home-intro { font-size: 13px; line-height: 1.7; letter-spacing: 0.04em; margin-bottom: 6px; }
+.home-intro[hidden] { display: none; }
+.home-hint-line { line-height: 1.7; }
 
 /* 本文の左上「←」：ホームに戻る（押す範囲44px） */
 .reader-back {
@@ -1166,3 +1169,20 @@ html, body { position: fixed; inset: 0; width: 100%; height: 100%; overscroll-be
 .shelf-save.selected .jump-icon-bookmark { fill: currentColor; }
 .shelf-save:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 .shelf-cover-note { margin-top: 10px; font-size: 13px; color: var(--muted); letter-spacing: 0.08em; }
+
+/* 題名の画面（2026-12-21）。本の表紙のように静かに。題名だけを縦書き・中央に。白黒のみ、ダークは var で反転 */
+#titlepage { position: relative; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.tp-title {
+  writing-mode: vertical-rl; text-orientation: mixed;
+  max-height: min(56dvh, 440px); max-width: 100%;
+  font-size: 30px; font-weight: 400; line-height: 1.5; letter-spacing: 0.18em; text-align: start;
+  animation: tp-fade 0.4s ease-out both;
+}
+@keyframes tp-fade { from { opacity: 0; } to { opacity: 1; } }
+.tp-open {
+  position: absolute; left: 50%; bottom: calc(28px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  min-width: 120px; min-height: 44px; padding: 0 24px; font-family: inherit; font-size: 15px; letter-spacing: 0.3em; text-indent: 0.3em;
+  color: var(--text); background: transparent; border: none; border-bottom: 1px solid var(--text); border-radius: 0; cursor: pointer;
+}
+.tp-open:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .tp-title { animation: none; } }
