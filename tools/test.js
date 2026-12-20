@@ -4,8 +4,8 @@ const DIR = process.argv[2];
 const read = (f) => fs.readFileSync(DIR + "/" + f, "utf8");
 const html = read("index.html").replace(/<script src="[^"]+"><\/script>/g, "");
 const scripts = ["data.js", "app.js"].map(read);
-function boot(store, tweak, url) {
-  const dom = new JSDOM(html, { url: url || "https://example.test/hitokuchi/", runScripts: "outside-only", pretendToBeVisual: true });
+function boot(store, tweak, url, referrer) {
+  const dom = new JSDOM(html, { url: url || "https://example.test/hitokuchi/", runScripts: "outside-only", pretendToBeVisual: true, referrer: referrer });
   const w = dom.window;
   for (const [k, v] of Object.entries(store || {})) w.localStorage.setItem(k, v);
   w.sent = [];
@@ -550,6 +550,46 @@ check("感想を送らない", !sent.some((b) => b.kind === "comment"));
   v.__render;
   const tmp = v.document.createElement("div"); v.document.body.appendChild(tmp);
   check("詩：ルビの付いた詩は chars が変わらない（本文のみ）", withR.every((x) => x.chars > 0));
+}
+// ---- 開発用の印と来た経路（2026-12-21）----
+{
+  const B = "https://example.test/hitokuchi/";
+  const types = (x) => x.sent.map((e) => e.event.type);
+  const d1 = boot({}, null, B + "?dev=1");
+  check("dev：?dev=1 で鍵が保存される", d1.localStorage.getItem("hitokuchi_dev_v1") === "1");
+  check("dev：開発用では送信が0件（open）", d1.sent.length === 0, d1.sent.length);
+  $(d1, "home-random").click(); tap(d1); let g1 = 0; while (!$(d1, "reader").hidden && g1++ < 500) tap(d1);
+  const lk = $(d1, "reveal-like"); if (lk) { lk.click(); lk.click(); lk.click(); }
+  check("dev：読んで保存しても送信0件、通常の動作は続く", d1.sent.length === 0 && d1.__state.readCount >= 1 && JSON.parse(d1.localStorage.getItem("atogaki_log")).some((e) => e.type === "open"), [d1.sent.length, d1.__state.readCount]);
+  check("dev：印が出る（13px以上・文字dev）", !!$(d1, "dev-badge") && $(d1, "dev-badge").textContent === "dev" && parseInt(/font:\s*(\d+)px/.exec($(d1, "dev-badge").style.cssText)[1], 10) >= 13);
+  check("dev：?dev がURLから消える", d1.location.search === "" && d1.location.pathname === "/hitokuchi/", d1.location.href);
+  const d2 = boot(dump(d1), null, B);
+  check("dev：次回は ?dev なしでも開発用（送信0件・印あり）", d2.sent.length === 0 && !!$(d2, "dev-badge"));
+  const d3 = boot(dump(d1), null, B + "?dev=0");
+  check("dev：?dev=0 で解除（鍵なし・印なし・送信あり）", d3.localStorage.getItem("hitokuchi_dev_v1") === null && !$(d3, "dev-badge") && types(d3).includes("open"));
+  const n1 = boot({}, null, B);
+  check("本番：印が出ない・送信される", !$(n1, "dev-badge") && types(n1).includes("open"));
+  check("本番：?dev=2 など1以外では開発用にならない", boot({}, null, B + "?dev=2").localStorage.getItem("hitokuchi_dev_v1") === null);
+  const f1 = boot({}, null, B + "?from=threads");
+  const b1 = f1.sent[0];
+  check("from：?from= が取られる（from・from_session）", b1.from === "threads" && b1.from_session === "threads", [b1.from, b1.from_session]);
+  check("from：既存の項目は変わらない", b1.kind === "log" && b1.v === 2 && typeof b1.uid === "string" && b1.group === "a" && b1.event.type === "open" && typeof b1.event.date === "string" && !("from" in b1.event));
+  check("from：?from がURLから消える", f1.location.search === "");
+  const f1b = boot({}, null, B + "?x=1&from=threads&dev=1#foo");
+  check("from：他のクエリと # は残す", f1b.location.search === "?x=1" && f1b.location.hash === "#foo", f1b.location.href);
+  const f2 = boot({}, null, B, "https://www.instagram.com/p/xyz/?utm=1");
+  check("from：目印なしは参照元のホスト名のみ（www除去・パスなし）", f2.sent[0].from === "instagram.com" && f2.sent[0].from_session === "instagram.com", f2.sent[0].from);
+  check("from：参照元なしは direct", boot({}, null, B).sent[0].from === "direct");
+  check("from：自サイトからの遷移は direct", boot({}, null, B, "https://fumikuji.com/").sent[0].from === "direct" && boot({}, null, B, "https://example.test/other").sent[0].from === "direct");
+  check("from：目印は参照元より優先", boot({}, null, B + "?from=share", "https://t.co/abc").sent[0].from === "share");
+  check("from：不正な文字は無視して参照元へ", boot({}, null, B + "?from=%3Cb%3E", "https://t.co/abc").sent[0].from === "t.co");
+  check("from：24文字に切る", boot({}, null, B + "?from=" + "a".repeat(40)).sent[0].from === "a".repeat(24));
+  const f3 = boot(dump(f1), null, B + "?from=instagram");
+  check("from：初回の経路は上書きしない・from_session は今回", f3.sent[0].from === "threads" && f3.sent[0].from_session === "instagram" && f3.localStorage.getItem("hitokuchi_from_v1") === "threads", [f3.sent[0].from, f3.sent[0].from_session]);
+  check("from：初回の経路は以後の記録にも付く", boot(dump(f1), null, B).sent[0].from === "threads");
+  $(f1, "home-random").click();
+  check("from：show などの記録にも付く", f1.sent.length > 1 && f1.sent.every((e) => e.from === "threads" && "from_session" in e), f1.sent.length);
+  check("個人情報：参照元のパス・クエリは入らない", !JSON.stringify(f2.sent).includes("xyz") && !JSON.stringify(f2.sent).includes("utm"));
 }
 {
   const v = boot({ hitokuchi_cover_seen: "1" }), root = v.document.documentElement, fs0 = require("fs");

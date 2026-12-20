@@ -176,6 +176,55 @@ const GROUP="a"; // 全員後出し（2026-12-14決定。検証の群分けは�
 // 受け取り口（Apps Scriptウェブアプリ）。読書ログの自動送信といいねの集計に使う（感想は2026-12-15に廃止）。
 // 空文字にすると端末内保存のみに戻る。
 const COMMENT_ENDPOINT="https://script.google.com/macros/s/AKfycbxCQtwRFoDiUKUogteM1LF_RGU6UJhthAm9LQ23I9x3kKY_6KD3cJPL5-IiJS9ScMI/exec";
+// ---- 開発用の端末の印と、来た経路（2026-12-21）----
+// ?dev=1 で開いた端末は「開発用」として記録し（?dev=0 で解除）、読者記録の送信だけを止める。保存・履歴・ホームは通常どおり。
+// 来た経路：?from=（英数字・ハイフン・アンダースコア、24文字まで）、なければ参照元のホスト名（自サイトや空は direct）。初回の経路は一度だけ保存し上書きしない。
+const DEV_KEY="hitokuchi_dev_v1";
+const FROM_KEY="hitokuchi_from_v1";
+const OWN_HOSTS=["fumikuji.com","hitokuchibunko.com","smsususu.github.io"];
+let IS_DEV=false,FROM_FIRST="direct",FROM_SESSION="direct";
+(function initDevAndFrom(){
+  let q=null;
+  try{q=new URLSearchParams(location.search);}catch(e){}
+  try{
+    const dv=q&&q.get("dev");
+    if(dv==="1")localStorage.setItem(DEV_KEY,"1");
+    else if(dv==="0")localStorage.removeItem(DEV_KEY);
+    IS_DEV=localStorage.getItem(DEV_KEY)==="1";
+  }catch(e){IS_DEV=!!(q&&q.get("dev")==="1");}
+  let param="";
+  try{const f=q&&q.get("from");if(f&&/^[A-Za-z0-9_-]+$/.test(f))param=f.slice(0,24);}catch(e){}
+  let ref="direct";
+  try{
+    if(document.referrer){
+      const h=new URL(document.referrer).hostname.toLowerCase().replace(/^www\./,"");
+      const me=(location.hostname||"").toLowerCase().replace(/^www\./,"");
+      if(h&&h!==me&&!OWN_HOSTS.includes(h))ref=h.slice(0,60);
+    }
+  }catch(e){}
+  FROM_SESSION=param||ref;
+  try{
+    const saved=localStorage.getItem(FROM_KEY);
+    if(saved)FROM_FIRST=saved;
+    else{FROM_FIRST=FROM_SESSION;localStorage.setItem(FROM_KEY,FROM_FIRST);}
+  }catch(e){FROM_FIRST=FROM_SESSION;}
+  // ?dev と ?from は記録に使った後はURLから消す（共有に紛れないように）。# 以降（引き継ぎ）はそのまま
+  try{
+    if(q&&(q.has("dev")||q.has("from"))&&history.replaceState){
+      q.delete("dev");q.delete("from");
+      const rest=q.toString();
+      history.replaceState(history.state,"",location.pathname+(rest?"?"+rest:"")+location.hash);
+    }
+  }catch(e){}
+  if(IS_DEV){
+    try{
+      const b=document.createElement("div");
+      b.id="dev-badge";b.textContent="dev";b.setAttribute("aria-hidden","true");
+      b.style.cssText="position:fixed;left:6px;bottom:6px;z-index:2147483647;font:13px/1 sans-serif;color:#000;background:#fff;border:1px solid #000;padding:2px 5px;opacity:.85;pointer-events:none";
+      document.body.appendChild(b);
+    }catch(e){}
+  }
+})();
 function getUid(){
   try{
     let uid=localStorage.getItem(UID_KEY);
@@ -191,10 +240,10 @@ function logEvent(type,data){
   try{const ev=loadLog();ev.push(event);localStorage.setItem(LOG_KEY,JSON.stringify(ev.slice(-LOG_MAX)));}catch(e){}
   // 読書ログの自動送信（何もしなくても集計できるように）。高頻度イベントは送らない。
   // 失敗しても読書は止めない（no-corsで成否は見ない）。
-  if(COMMENT_ENDPOINT&&LOG_SEND_TYPES.has(type)){
+  if(COMMENT_ENDPOINT&&!IS_DEV&&LOG_SEND_TYPES.has(type)){
     try{
       fetch(COMMENT_ENDPOINT,{method:"POST",mode:"no-cors",keepalive:true,headers:{"Content-Type":"text/plain"},
-        body:JSON.stringify({kind:"log",v:2,uid:getUid(),group:GROUP,event})}).catch(()=>{});
+        body:JSON.stringify({kind:"log",v:2,uid:getUid(),group:GROUP,event,from:FROM_FIRST,from_session:FROM_SESSION})}).catch(()=>{});
     }catch(e){}
   }
 }
