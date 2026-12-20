@@ -21,7 +21,11 @@
 <meta property="og:url" content="https://fumikuji.com/">
 <meta property="og:image" content="https://fumikuji.com/ogp.png">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="style.css?v=20261217-1730">
+<script>
+/* 最初の描画で配色を当てる（ちらつき防止）。保存値：atogaki_theme（dark／light）。未設定はライト。公開前の一時的な hitokuchi_theme_v2 は読み取りだけ（dark→ダーク、light→ライト） */
+(function(){try{var t=localStorage.getItem("atogaki_theme"),v=localStorage.getItem("hitokuchi_theme_v2");if(t!=="dark"&&t!=="light")t=v==="dark"?"dark":"light";document.documentElement.dataset.theme=t;}catch(e){}})();
+</script>
+<link rel="stylesheet" href="style.css?v=20261220-19">
 </head>
 <body>
 <div id="app">
@@ -30,13 +34,20 @@
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
   </button>
 
-  <!-- ホーム（表紙と一つにした。初めての人も2回目以降もここから。2026-12-15）
-       色は白と黒だけ。題字は縦書きで背表紙のように。いいね・履歴・足あとはメニューから
-       初めての人向けの説明と今日のひとことは外した（本人の判断 2026-12-15） -->
+  <!-- ホーム（3枚の紙片。2026-12-20）
+       題字を上部中央、縦書きの紙片「小説」「随筆」「詩」を真ん中に。タップで、そのジャンルを読む。日付・ボタン・ジャンル名の下書きはなし
+       初回だけ下に1行のヒント（鍵 hitokuchi_home_hint_v1）。読みかけがあるときだけ紙片の下に「続きから」 -->
   <section id="home" class="screen" hidden>
-    <p id="home-date" class="cover-date"></p>
-    <h1 class="home-spine" aria-label="ふみくじ文庫"><span class="home-spine-text">ふみくじ文庫</span></h1>
-    <button id="home-random" type="button" class="primary-button">読む</button>
+    <h1 class="home-title-bar">ふみくじ文庫</h1>
+    <div id="home-stage">
+      <div class="slips">
+        <button id="home-random" type="button" class="slip" data-card="bunko" aria-label="小説を読む">小説</button>
+        <button id="home-essay" type="button" class="slip" data-card="essay" aria-label="随筆を読む">随筆</button>
+        <button id="home-poem" type="button" class="slip" data-card="poem" aria-label="詩を読む">詩</button>
+        <button id="home-resume" type="button" class="home-resume" hidden>続きから</button>
+      </div>
+      <p id="home-hint" class="home-hint" hidden>どれか1枚を、つまんで引く</p>
+    </div>
   </section>
 
   <section id="stats" class="screen" hidden>
@@ -50,9 +61,46 @@
     <button id="stats-back" type="button" class="text-button">ホームに戻る</button>
   </section>
 
+  <section id="settings" class="screen" hidden>
+    <h2 class="screen-heading">設定</h2>
+    <div class="settings-list">
+        <fieldset class="setting setting-row">
+          <legend>文字サイズ</legend>
+          <div class="segmented">
+            <label><input type="radio" name="fontsize" value="small"><span>小</span></label>
+            <label><input type="radio" name="fontsize" value="medium" checked><span>標準</span></label>
+            <label><input type="radio" name="fontsize" value="large"><span>大</span></label>
+          </div>
+        </fieldset>
+        <div class="setting setting-row">
+          <span id="dark-label">ダークモード</span>
+          <button id="dark-toggle" type="button" role="switch" aria-checked="false" aria-labelledby="dark-label"><span class="knob"></span></button>
+        </div>
+    </div>
+    <button id="settings-back" type="button" class="text-button">ホームに戻る</button>
+  </section>
+
   <section id="library" class="screen" hidden>
     <h2 id="library-heading" class="screen-heading"></h2>
     <div id="library-list" class="library-list"></div>
+    <div id="shelf-cover" class="shelf-cover" aria-label="閉じる" hidden>
+      <div class="shelf-cover-card" role="dialog" aria-modal="true" aria-label="表紙">
+        <div class="book">
+          <span class="book-line book-line-top"></span>
+          <div class="book-title-area"><span id="shelf-cover-title" class="book-title"></span></div>
+          <div class="book-author-area"><span id="shelf-cover-author" class="book-author"></span></div>
+          <span class="book-line book-line-bottom"></span>
+        </div>
+        <p id="shelf-cover-date" class="shelf-cover-date"></p>
+        <div class="shelf-cover-actions">
+          <button id="shelf-cover-read" type="button" class="primary-button">読む</button>
+          <button id="shelf-cover-save" type="button" class="shelf-save" aria-pressed="true" aria-label="保存済み（押すと外す）">
+            <svg class="jump-icon jump-icon-bookmark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1z"/></svg>
+          </button>
+        </div>
+        <p id="shelf-cover-note" class="shelf-cover-note" hidden>保存を外しました</p>
+      </div>
+    </div>
     <div class="library-pager">
       <button id="library-prev" type="button" class="text-button">前へ</button>
       <span id="library-page-info" class="library-page-info"></span>
@@ -62,6 +110,9 @@
   </section>
 
   <section id="reader" class="screen" hidden>
+    <button id="reader-back" type="button" class="reader-back" aria-label="ホームに戻る">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 12H5M11 5l-7 7 7 7"/></svg>
+    </button>
     <p id="reader-head" class="reader-head" hidden></p>
     <!-- パソコンの広い画面だけに出る、めくるボタン（縦書きなので左が次・右が前。2026-12-16） -->
     <button id="page-next" type="button" class="page-arrow page-arrow-next" aria-label="次のページ" title="次のページ（← キー）">
@@ -87,12 +138,12 @@
     </div>
     <button id="reveal-footer" type="button" class="reveal-footer" aria-label="底本・出典の全文を見る"></button>
     <!-- いいね（押す／外す）。コメント機能は本人の判断で外した（2026-12-15） -->
-    <p class="reveal-call">面白かったら、いいねを押してね！</p>
+    <p class="reveal-call">気に入ったら、保存してね！</p>
     <div class="jump-actions">
       <div class="jump-col">
-        <button id="reveal-like" type="button" class="jump-circle jump-circle-large" aria-label="いいね" aria-pressed="false">
-          <svg class="jump-icon jump-icon-thumb" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 21h4V9H2v12zM23 10c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg>
-          <span class="jump-like-times">いいね</span>
+        <button id="reveal-like" type="button" class="jump-circle jump-circle-large" aria-label="保存" aria-pressed="false">
+          <svg class="jump-icon jump-icon-thumb jump-icon-bookmark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1z"/></svg>
+          <span class="jump-like-times">保存</span>
         </button>
         <p id="reveal-like-count" class="jump-count">—</p>
       </div>
@@ -106,44 +157,23 @@
 
   <div id="sheet-backdrop" hidden>
     <div id="sheet" role="dialog" aria-modal="true" aria-label="メニュー">
+      <div id="sheet-grabber" class="sheet-grabber" aria-hidden="true"><span></span></div>
       <form id="sheet-search" class="sheet-search" role="search">
         <input id="search-input" type="search" placeholder="作品名・作者名でさがす" aria-label="作品名・作者名でさがす" enterkeyhint="search" autocomplete="off">
         <button id="search-go" type="submit" class="search-go">さがす</button>
       </form>
-      <button type="button" class="sheet-button" id="sheet-home">ホーム</button>
-      <button type="button" class="sheet-button" id="sheet-liked">いいねした話</button>
-      <button type="button" class="sheet-button" id="sheet-history">読書履歴</button>
-      <button type="button" class="sheet-button" id="sheet-stats">読書の足あと</button>
-      <div class="menu-settings">
-        <fieldset class="setting">
-          <legend>文字サイズ</legend>
-          <div class="segmented">
-            <label><input type="radio" name="fontsize" value="small"><span>小</span></label>
-            <label><input type="radio" name="fontsize" value="medium" checked><span>標準</span></label>
-            <label><input type="radio" name="fontsize" value="large"><span>大</span></label>
-          </div>
-        </fieldset>
-        <div class="setting setting-row">
-          <span id="dark-label">ダークモード</span>
-          <button id="dark-toggle" type="button" role="switch" aria-checked="false" aria-labelledby="dark-label"><span class="knob"></span></button>
-        </div>
-      </div>
-      <button type="button" class="sheet-button" id="sheet-quit">この作品をやめる</button>
+      <button type="button" class="sheet-button sheet-card" id="sheet-home"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 11L12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-6h4v6"/></svg><span class="mt">ホーム</span><svg class="mc" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button type="button" class="sheet-button sheet-card" id="sheet-liked"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 3.5h11v17.5L12 16.5 6.5 21z"/></svg><span class="mt">保存した話</span><svg class="mc" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button type="button" class="sheet-button sheet-card" id="sheet-history"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg><span class="mt">読書履歴</span><svg class="mc" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button type="button" class="sheet-button sheet-card" id="sheet-stats"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 20.5h17"/><path d="M4.5 16l4.5-5 3.5 3.5 6.5-8"/><circle cx="19" cy="6.5" r="0.6"/></svg><span class="mt">読書の足あと</span><svg class="mc" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button type="button" class="sheet-button sheet-card" id="sheet-settings"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.5M12 18v2.5M3.5 12H6M18 12h2.5M6 6l1.8 1.8M16.2 16.2L18 18M6 18l1.8-1.8M16.2 7.8L18 6"/><circle cx="12" cy="12" r="6.2"/></svg><span class="mt">設定</span><svg class="mc" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7"/></svg></button>
       <button type="button" class="sheet-button sheet-close" id="sheet-close">閉じる</button>
     </div>
   </div>
 
-  <div id="quit-backdrop" hidden>
-    <div id="quit-dialog" role="dialog" aria-label="作品をやめる">
-      <p class="quit-heading">この作品をやめますか？</p>
-      <button type="button" class="sheet-button" id="quit-reveal">作者を見て次へ</button>
-      <button type="button" class="sheet-button" id="quit-skip">見ずに次へ</button>
-      <button type="button" class="sheet-button sheet-close" id="quit-cancel">読み続ける</button>
-    </div>
-  </div>
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-<script src="data.js?v=20261217-1730"></script>
-<script src="app.js?v=20261217-1730"></script>
+<script src="data.js?v=20261220-19"></script>
+<script src="app.js?v=20261220-19"></script>
 </body>
 </html>

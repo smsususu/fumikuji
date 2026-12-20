@@ -4,6 +4,9 @@
 const WORKS = window.ATOGAKI_WORKS || [];
 const BY_ID = new Map(WORKS.map((w) => [w.id, w]));
 const STATE_KEY = "hitokuchi_state_v2";
+const GENRE_KEY = "hitokuchi_genre";        // 3本線メニューで選んだジャンル（2026-12-20）
+const RESUME_KEY = "hitokuchi_resume_v1";   // 読みかけをジャンル（文庫＝小説／随筆／詩集）ごとに持つ
+const GENRES = ["all","小説","随筆","詩"];
 const LOG_KEY = "atogaki_log";
 const UID_KEY = "atogaki_uid";
 const GROUP_KEY = "atogaki_group";
@@ -29,6 +32,8 @@ const GROUP_KEY = "atogaki_group";
 const LOG_MAX = 500;
 
 const state = {
+  genre: "小説",   // "all"（小説・随筆＝文庫）| "小説" | "随筆" | "詩"
+  resume: {},     // {bunko:{id,page}, essay:{id,page}, poem:{id,page}}
   mode: "random", // "random" | "reread"
   currentId: null,
   page: 0,
@@ -42,11 +47,10 @@ const state = {
   shownAt: 0,
 };
 const el = {};
-["progress","menu-button","home","home-date","home-random","stats","stats-total","stats-week","stats-streak","stats-back",
+["progress","menu-button","home","home-hint","home-resume","reader-back","home-random","home-essay","home-poem","stats","stats-total","stats-week","stats-streak","stats-back",
  "library","library-heading","library-list","library-prev","library-page-info","library-next","library-back","reader","reader-head","page-text","page-indicator",
  "reveal","reveal-count","reveal-title","reveal-author","reveal-ai-label","reveal-footer","reveal-like","reveal-like-count","reveal-share","reveal-next","toast",
- "sheet-backdrop","sheet-search","search-input","sheet-home","sheet-liked","sheet-history","sheet-stats","sheet-quit","sheet-close",
- "quit-backdrop","quit-reveal","quit-skip","quit-cancel"].forEach((id)=>{el[id]=document.getElementById(id);});
+ "sheet-backdrop","sheet-search","search-input","sheet-home","sheet-liked","sheet-history","sheet-stats","sheet-settings","settings","settings-back","sheet-close"].forEach((id)=>{el[id]=document.getElementById(id);});
 
 // ---- ページ分割（既存ロジック再利用） ----
 // 本文は縦書き（2026-12-15）。1ページの高さを決めて --page-h に入れ、横幅に収まる分だけを1ページにする
@@ -86,7 +90,39 @@ function fillText(node,str){
   }
   if(i<str.length)node.appendChild(document.createTextNode(str.slice(i)));
 }
-function splitIntoPages(body){
+// 詩：縦書きなので1行＝1列。行（改行）単位で詰め、あふれたら直前の連の切れ目（空行）で区切る。行頭の字下げは保持
+function splitPoem(body){
+  const probe=getProbe(), limit=textLimit();
+  const trim=(t)=>t.replace(/^\n+/,"").replace(/\n+$/,"");
+  const fits=(t)=>{fillText(probe,trim(t));return probe.offsetWidth<=limit;};
+  const hasLayout=limit>0&&probe.offsetHeight>0;
+  if(!hasLayout)return [trim(body)];
+  const END="\n\n—了—";
+  const pages=[];let cur=[];
+  for(const line of body.split("\n")){
+    if(cur.length&&!fits(cur.concat(line).join("\n"))){
+      let cut=-1;
+      for(let i=cur.length-1;i>0;i--){if(cur[i].trim()===""){cut=i;break;}}
+      if(cut>0){pages.push(cur.slice(0,cut));cur=cur.slice(cut+1);}
+      else{pages.push(cur);cur=[];}
+    }
+    if(!(cur.length===0&&line.trim()===""))cur.push(line);
+  }
+  if(cur.length)pages.push(cur);
+  // 最後のページには「—了—」が入るので、入らなければ最後の連（なければ最後の1行）を次のページへ
+  let last=pages[pages.length-1];
+  while(last.length>1&&!fits(last.join("\n")+END)){
+    let cut=-1;for(let i=last.length-1;i>0;i--){if(last[i].trim()===""){cut=i;break;}}
+    if(cut<=0)cut=last.length-1;
+    pages[pages.length-1]=last.slice(0,cut);
+    const rest=last.slice(cut).filter((l,i)=>i>0||l.trim()!=="");
+    if(!rest.length)break;
+    pages.push(rest);last=rest;
+  }
+  return pages.map((l)=>trim(l.join("\n"))).filter((x)=>x);
+}
+function splitIntoPages(body,isPoem){
+  if(isPoem)return splitPoem(body);
   const probe=getProbe(), limit=textLimit();
   const trim=(t)=>t.replace(/^\n+/,"").replace(/\n+$/,"");
   const fits=(t)=>{fillText(probe,trim(t));return probe.offsetWidth<=limit;};
@@ -165,6 +201,10 @@ function logEvent(type,data){
 function secsSinceShown(){return state.shownAt?Math.round((Date.now()-state.shownAt)/1000):null;}
 // ---- 状態保存 ----
 function saveState(){
+  if(state.mode==="random"&&state.currentId&&BY_ID.has(state.currentId)){
+    state.resume[cardOfWork(BY_ID.get(state.currentId))]={id:state.currentId,page:state.page,t:Date.now()};
+    try{localStorage.setItem(RESUME_KEY,JSON.stringify(state.resume));}catch(e){}
+  }
   try{localStorage.setItem(STATE_KEY,JSON.stringify({currentId:state.currentId,page:state.page,bag:state.bag,shelf:state.shelf,readCount:state.readCount,history:state.history,reads:state.reads}));}catch(e){}
 }
 function loadState(){
@@ -172,7 +212,7 @@ function loadState(){
     const saved=JSON.parse(localStorage.getItem(STATE_KEY)||"null");if(!saved)return;
     if(saved.currentId&&BY_ID.has(saved.currentId))state.currentId=saved.currentId;
     if(typeof saved.page==="number")state.page=saved.page;
-    if(Array.isArray(saved.bag))state.bag=saved.bag.filter((id)=>BY_ID.has(id));
+    if(Array.isArray(saved.bag))state.bag=saved.bag.filter((id)=>BY_ID.has(id)&&inGenre(BY_ID.get(id)));
     if(saved.shelf&&typeof saved.shelf==="object")state.shelf=saved.shelf;
     for(const id of Object.keys(state.shelf))ensureShelf(id); // 前の版の形を今の形にそろえる
     if(typeof saved.readCount==="number")state.readCount=saved.readCount;
@@ -188,8 +228,32 @@ function loadState(){
 }
 
 // ---- ランダム抽選（シャッフル袋） ----
+function inGenre(w){return state.genre==="all"?w.genre!=="詩":w.genre===state.genre;} // すべて＝小説・随筆から抽選（文庫カードのまま）。詩は含まない
+function cardOfWork(w){return w.genre==="詩"?"poem":w.genre==="随筆"?"essay":"bunko";}
+const CARDS=["bunko","essay","poem"],CARD_GENRE=["小説","随筆","詩"];
+function cardOfGenre(){return state.genre==="詩"?"poem":state.genre==="随筆"?"essay":"bunko";}
+function loadResume(){
+  try{state.resume=JSON.parse(localStorage.getItem(RESUME_KEY)||"{}")||{};}catch(e){state.resume={};}
+  // 読みかけの記録がまだない端末（前の版から）は、いまの作品を読みかけにする
+  // 文庫に入っていた随筆の読みかけは、随筆の側へ移す（2026-12-20）
+  for(const k of Object.keys(state.resume)){const r=state.resume[k];if(r&&BY_ID.has(r.id)){const c=cardOfWork(BY_ID.get(r.id));if(c!==k){delete state.resume[k];if(!state.resume[c])state.resume[c]=r;}}}
+  if(!Object.keys(state.resume).length&&state.currentId&&BY_ID.has(state.currentId)){state.resume[cardOfWork(BY_ID.get(state.currentId))]={id:state.currentId,page:state.page};}
+}
+function resumeOne(card){
+  const r=state.resume&&state.resume[card];
+  if(!r||!BY_ID.has(r.id))return null;
+  const sh=ensureShelf(r.id);
+  if(cardOfWork(BY_ID.get(r.id))!==card||sh.finished||sh.dropped)return null;
+  return r;
+}
+// 「すべて」の文庫カードは小説・随筆の両方から抽選するので、新しい方の読みかけを使う
+function resumeFor(card){
+  const a=resumeOne(card);
+  if(card==="bunko"&&state.genre==="all"){const b=resumeOne("essay");if(b&&(!a||(b.t||0)>(a.t||0)))return b;}
+  return a;
+}
 function refillBag(excludeId){
-  const ids=WORKS.map((w)=>w.id).filter((id)=>id!==excludeId);
+  const ids=WORKS.filter(inGenre).map((w)=>w.id).filter((id)=>id!==excludeId);
   for(let i=ids.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]];}
   state.bag=ids;
 }
@@ -199,7 +263,7 @@ function drawNext(){
 }
 
 // ---- 画面 ----
-const SCREENS=["home","stats","library","reader","reveal"];
+const SCREENS=["home","stats","settings","library","reader","reveal"];
 function showScreen(name){
   if(el.toast&&el.toast.classList.contains("toast-long"))hideToast(); // 画面が変わったら底本・出典の詳細は閉じる
   for(const s of SCREENS)el[s].hidden=s!==name;
@@ -219,7 +283,7 @@ function renderProgress(screenName){
 function currentWork(){return BY_ID.get(state.currentId);}
 function startWork(id,page,mode){
   state.mode=mode||"random";state.currentId=id;
-  state.pages=splitIntoPages(BY_ID.get(id).body);
+  state.pages=splitIntoPages(BY_ID.get(id).body,BY_ID.get(id).genre==="詩");
   state.page=Math.min(page||0,state.pages.length-1);
   if(state.mode==="random"&&state.shownId!==id){
     state.shownId=id;state.shownAt=Date.now();
@@ -227,13 +291,9 @@ function startWork(id,page,mode){
   }
   saveState();renderPage();showScreen("reader");
 }
-function hasInProgress(){
-  return !!(state.currentId&&BY_ID.has(state.currentId)&&!ensureShelf(state.currentId).finished&&!ensureShelf(state.currentId).dropped);
-}
 function startRandom(){
-  if(hasInProgress()){
-    startWork(state.currentId,state.page);return; // 読みかけ再開
-  }
+  const r=resumeFor(cardOfGenre());
+  if(r&&inGenre(BY_ID.get(r.id))){startWork(r.id,r.page);return;} // 読みかけ再開（ジャンルごと）
   startWork(drawNext(),0);
 }
 function renderPage(){
@@ -307,13 +367,6 @@ function finishChosen(){
   s.finished=true;s.dropped=false;
   saveState();showReveal();
 }
-function dropWork(kind){
-  const s=ensureShelf(state.currentId);
-  if(!s.finished&&!s.dropped){state.readCount++;addRead();}
-  s.dropped=true;
-  logEvent("drop",{work:state.currentId,kind,secs:secsSinceShown(),page:state.page+1,pages:state.pages.length});
-  saveState();
-}
 function showReveal(){
   const work=currentWork(),s=ensureShelf(state.currentId);
   el["reveal-count"].textContent=state.mode==="reread"?"読み返し":`これまで ${state.readCount} 本`;
@@ -334,6 +387,8 @@ function showReveal(){
 // ---- いいね（1回押す／もう一度押すと外れる）・集計表示 ----
 // 集計API（受け取り口v3）から取った総数と、取得時点の自分の分。
 // 表示 = 総数 + （自分の現在の分 - 取得時点の自分の分）で、自分の操作を即時反映し二重計上を避ける。
+// 2026-12-20：旧版の連打の記録（n:10）が総数に残っているため、総数の表示は止めて自分の保存だけを出す。戻すときは true にする
+const SHOW_TOTAL_SAVES=false;
 let countsBase=null; // {workId, likes, ownLikes}
 function resetRevealCounts(workId){
   const s=ensureShelf(workId);
@@ -344,7 +399,9 @@ function renderRevealActions(){
   const s=ensureShelf(state.currentId);
   el["reveal-like"].classList.toggle("selected",s.likes>0);
   el["reveal-like"].setAttribute("aria-pressed",String(s.likes>0));
-  if(countsBase&&countsBase.workId===state.currentId&&countsBase.likes!==null){
+  if(!SHOW_TOTAL_SAVES){
+    el["reveal-like-count"].textContent=s.likes>0?"保存済み":"";
+  }else if(countsBase&&countsBase.workId===state.currentId&&countsBase.likes!==null){
     el["reveal-like-count"].textContent=formatCount(Math.max(0,countsBase.likes+(s.likes-countsBase.ownLikes)));
   }else{
     // 集計が取れるまでは、いいねは自分の分だけ
@@ -352,7 +409,7 @@ function renderRevealActions(){
   }
 }
 async function fetchCounts(workId){
-  if(!COMMENT_ENDPOINT)return;
+  if(!SHOW_TOTAL_SAVES||!COMMENT_ENDPOINT)return;
   try{
     const res=await fetch(COMMENT_ENDPOINT+"?counts="+encodeURIComponent(workId));
     if(!res.ok)throw new Error(res.status);
@@ -374,6 +431,20 @@ function goNext(){
 // いいねした話：いいねした作品（前の版で「保存」した作品もここに含める）
 function likedWorks(){return WORKS.filter((w)=>{const s=state.shelf[w.id];return s&&(s.likes>0||s.liked||s.saved);});}
 function historyWorks(){return state.history.map((h)=>BY_ID.get(h.id)).filter(Boolean);}
+// 読書履歴：日付ごとのグループ（新しい日が上、同じ日は新しい順、日付のない古い記録は最後）。2026-12-20
+function historyEntries(){
+  const es=state.history.filter((h)=>BY_ID.has(h.id)).map((h,i)=>({work:BY_ID.get(h.id),t:h.t>0?h.t:0,i}));
+  return es.sort((a,b)=>(b.t>0)-(a.t>0)||b.t-a.t||a.i-b.i);
+}
+function dayLabel(t){
+  if(!(t>0))return "日付不明";
+  const d=new Date(t),now=new Date(),day=(x)=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime();
+  const diff=Math.round((day(now)-day(d))/86400000),wd=["日","月","火","水","木","金","土"][d.getDay()];
+  if(diff===0)return "今日";
+  if(diff===1)return "昨日";
+  return (d.getFullYear()!==now.getFullYear()?`${d.getFullYear()}年`:"")+`${d.getMonth()+1}月${d.getDate()}日（${wd}）`;
+}
+function timeLabel(t){if(!(t>0))return "";const d=new Date(t);return `${d.getHours()}:${String(d.getMinutes()).padStart(2,"0")}`;}
 // 検索：作品名と作者名を同じ欄で。全角半角・カタカナひらがな・空白の違いは気にしない
 let searchQuery="";
 function normalizeForSearch(t){
@@ -386,11 +457,12 @@ function searchWorks(q){
   return WORKS.filter((w)=>{const hay=normalizeForSearch(w.title)+" "+normalizeForSearch(w.author);return words.every((x)=>hay.includes(x));});
 }
 function listWorks(kind){return kind==="search"?searchWorks(searchQuery):kind==="history"?historyWorks():likedWorks();}
-function makeWorkItem(work){
+function makeWorkItem(work,time){
   const item=document.createElement("button");item.type="button";item.className="library-item";
   const t=document.createElement("span");t.className="library-item-title";t.textContent=work.title;
   const a=document.createElement("span");a.className="library-item-author";a.textContent=work.author+(work.ai?"　AI":"");
   item.append(t,a);
+  if(time){const tm=document.createElement("span");tm.className="library-item-time";tm.textContent=time;item.appendChild(tm);}
   item.addEventListener("click",()=>{
     const sh=ensureShelf(work.id);
     // 検索で見つけた話は、まだ読んでいなければ「検索から」として読む（読み終えると履歴に入る）
@@ -401,11 +473,21 @@ function makeWorkItem(work){
   return item;
 }
 function showHome(){
-  const now=new Date(),wd=["日","月","火","水","木","金","土"];
-  el["home-date"].textContent=`${now.getFullYear()}年${now.getMonth()+1}月${now.getDate()}日（${wd[now.getDay()]}）`;
-  // 読みかけがあれば、その続きから開くことをボタンで示す
-  el["home-random"].textContent=hasInProgress()?"続きを読む":"読む";
   showScreen("home");
+  syncHome();
+}
+// ---- ホーム（3枚の紙片。2026-12-20）----
+const HINT_KEY="hitokuchi_home_hint_v1"; // 初回の1行ヒント。紙片を一度タップしたら出さない
+// 読みかけのうち、いちばん新しいもの（文庫・随筆・詩集をまたいで）
+function latestResume(){
+  let best=null;
+  for(const c of CARDS){const r=resumeOne(c);if(r&&(!best||(r.t||0)>(best.t||0)))best=r;}
+  return best;
+}
+function syncHome(){
+  let seen=false;try{seen=!!localStorage.getItem(HINT_KEY);}catch(e){}
+  el["home-hint"].hidden=seen;
+  el["home-resume"].hidden=!latestResume();
 }
 const LIBRARY_PAGE_SIZE=6;
 let libraryKind="liked", libraryPage=0;
@@ -414,19 +496,101 @@ function showLibrary(kind){
   renderLibrary();
   showScreen("library");
 }
+// ---- 本棚表示（保存した話・読書履歴。2026-12-20）。検索結果は従来の一覧 ----
+const SHELF_ROW=8,SHELF_ROWS=3,SHELF_PAGE_SIZE=SHELF_ROW*SHELF_ROWS;
+function hashId(id){let x=2166136261;for(let i=0;i<id.length;i++){x^=id.charCodeAt(i);x=Math.imul(x,16777619)>>>0;}return x;}
+function makeSpine(work){
+  const hv=hashId(work.id),height=112+(hv%29),width=32+2*((hv>>>5)%3);
+  const b=document.createElement("button");b.type="button";b.className="spine";
+  b.style.height=height+"px";b.style.width=width+"px";b.setAttribute("aria-label",work.title);b.dataset.id=work.id;
+  const max=Math.max(3,Math.floor((height-18)/14)),chars=[...work.title];
+  const sp=document.createElement("span");sp.textContent=chars.length>max?chars.slice(0,max-1).join("")+"…":work.title;
+  b.appendChild(sp);
+  b.addEventListener("click",()=>openShelfCover(work,b));
+  return b;
+}
+let coverWork=null,coverSpine=null;
+function openShelfCover(work,spineEl){
+  const box=document.getElementById("shelf-cover");coverWork=work;
+  const ti=document.getElementById("shelf-cover-title"),n=[...work.title].length;ti.textContent=work.title;ti.style.fontSize=(n<=6?28:n<=12?23:n<=20?19:16)+"px";coverSpine=spineEl;
+  document.getElementById("shelf-cover-author").textContent=work.author+(work.ai?"　AI":"");
+  const hs=state.history.find((x)=>x.id===work.id),dEl=document.getElementById("shelf-cover-date");
+  if(hs&&hs.t){const d=new Date(hs.t);dEl.textContent=`読んだ日　${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日`;}else dEl.textContent="";
+  dEl.hidden=!dEl.textContent;
+  box.hidden=false;syncCoverSave();
+  const card=box.querySelector(".shelf-cover-card");
+  if(card.animate&&!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches)){
+    const r=spineEl.getBoundingClientRect(),c=card.getBoundingClientRect();
+    const dx=(r.left+r.width/2)-(c.left+c.width/2),dy=(r.top+r.height/2)-(c.top+c.height/2);
+    card.animate([{transform:`translate(${dx}px,${dy}px) scale(0.35)`,opacity:0.2},{transform:"none",opacity:1}],{duration:260,easing:"ease-out"});
+    box.animate([{opacity:0},{opacity:1}],{duration:200,easing:"ease-out"});
+  }
+  document.getElementById("shelf-cover-read").focus&&document.getElementById("shelf-cover-read").focus({preventScroll:true});
+}
+function syncCoverSave(){
+  const b=document.getElementById("shelf-cover-save"),on=coverWork&&ensureShelf(coverWork.id).likes>0;
+  b.classList.toggle("selected",!!on);b.setAttribute("aria-pressed",String(!!on));
+  b.setAttribute("aria-label",on?"保存済み（押すと外す）":"保存を外した（押すと保存）");
+  const n=document.getElementById("shelf-cover-note");n.hidden=!!on;
+}
+document.getElementById("shelf-cover-save").addEventListener("click",()=>{
+  if(!coverWork)return;toggleSave(coverWork.id);syncCoverSave();
+});
+function closeShelfCover(animate,silent){
+  const box=document.getElementById("shelf-cover");if(box.hidden)return;
+  // 保存を外して閉じたら、棚からその本が抜けて詰まる
+  const removed=!silent&&libraryKind==="liked"&&coverWork&&ensureShelf(coverWork.id).likes<=0,remSpine=coverSpine;
+  if(removed){
+    const reduce=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const finish=()=>{if(libraryKind==="liked")renderLibrary();};
+    if(remSpine&&remSpine.isConnected&&remSpine.animate&&!reduce){const a=remSpine.animate([{opacity:1,transform:"scale(1)"},{opacity:0,transform:"scale(0.6)"}],{duration:180,easing:"ease-out",fill:"forwards"});a.onfinish=finish;a.oncancel=finish;}
+    else finish();
+  }
+  const card=box.querySelector(".shelf-cover-card"),sp=coverSpine;coverWork=null;
+  if(animate&&card.animate&&sp&&sp.isConnected&&!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches)){
+    const r=sp.getBoundingClientRect(),c=card.getBoundingClientRect();
+    const dx=(r.left+r.width/2)-(c.left+c.width/2),dy=(r.top+r.height/2)-(c.top+c.height/2);
+    const a=card.animate([{transform:"none",opacity:1},{transform:`translate(${dx}px,${dy}px) scale(0.35)`,opacity:0.2}],{duration:200,easing:"ease-out"});
+    box.animate([{opacity:1},{opacity:0}],{duration:200,easing:"ease-out"});
+    box.style.pointerEvents="none";
+    const done=()=>{box.hidden=true;box.style.pointerEvents="";};a.onfinish=done;a.oncancel=done;
+  }else box.hidden=true;
+}
+document.getElementById("shelf-cover").addEventListener("click",(e)=>{if(!e.target.closest(".book")&&!e.target.closest(".shelf-cover-actions"))closeShelfCover(true);});
+document.getElementById("shelf-cover-read").addEventListener("click",()=>{
+  if(!coverWork)return;const w=coverWork;closeShelfCover(false);ensureShelf(w.id);startWork(w.id,0,"reread");
+});
+document.addEventListener("keydown",(e)=>{if(e.key==="Escape"&&!document.getElementById("shelf-cover").hidden)closeShelfCover(true);});
 function renderLibrary(){
-  const kind=libraryKind;
-  el["library-heading"].textContent=kind==="search"?`「${searchQuery}」の検索結果`:kind==="history"?"読書履歴":"いいねした話";
+  const kind=libraryKind,shelf=kind==="liked";
+  closeShelfCover(false,true);
+  el["library-heading"].textContent=kind==="search"?`「${searchQuery}」の検索結果`:kind==="history"?"読書履歴":"保存した話";
   el["library-list"].innerHTML="";
-  const items=listWorks(kind);
-  const pages=Math.max(1,Math.ceil(items.length/LIBRARY_PAGE_SIZE));
+  el["library-list"].classList.toggle("shelf",shelf);
+  const items=listWorks(kind),size=shelf?SHELF_PAGE_SIZE:LIBRARY_PAGE_SIZE;
+  const pages=Math.max(1,Math.ceil(items.length/size));
   libraryPage=Math.min(Math.max(libraryPage,0),pages-1);
   if(!items.length){
     const p=document.createElement("p");p.className="library-empty";p.textContent=kind==="search"?"見つかりませんでした":"まだありません";
     el["library-list"].appendChild(p);
-  }
-  for(const work of items.slice(libraryPage*LIBRARY_PAGE_SIZE,(libraryPage+1)*LIBRARY_PAGE_SIZE)){
-    el["library-list"].appendChild(makeWorkItem(work));
+  }else{
+    const part=items.slice(libraryPage*size,(libraryPage+1)*size);
+    if(kind==="history"){
+      const es=historyEntries().slice(libraryPage*size,(libraryPage+1)*size);let last=null;
+      for(const en of es){
+        const lab=dayLabel(en.t);
+        if(lab!==last){const hd=document.createElement("h3");hd.className="library-day";hd.textContent=lab;el["library-list"].appendChild(hd);last=lab;}
+        el["library-list"].appendChild(makeWorkItem(en.work,timeLabel(en.t)));
+      }
+    }else if(!shelf)for(const work of part)el["library-list"].appendChild(makeWorkItem(work));
+    else for(let r=0;r<SHELF_ROWS;r++){
+      const rowItems=part.slice(r*SHELF_ROW,(r+1)*SHELF_ROW);
+      const rw=document.createElement("div");rw.className="shelf-rw";
+      const row=document.createElement("div");row.className="shelf-row";
+      for(const work of rowItems)row.appendChild(makeSpine(work));
+      const pl=document.createElement("div");pl.className="shelf-plank";
+      rw.append(row,pl);el["library-list"].appendChild(rw);
+    }
   }
   el["library-page-info"].textContent=items.length?`${libraryPage+1} / ${pages}`:"";
   el["library-prev"].disabled=libraryPage<=0;
@@ -461,7 +625,7 @@ el.reader.addEventListener("click",(e)=>{
 });
 // キーボード：← とスペース・PageDown で次、→ と PageUp で前（縦書きの本と同じ向き）
 document.addEventListener("keydown",(e)=>{
-  if(el.reader.hidden||!el["sheet-backdrop"].hidden||!el["quit-backdrop"].hidden)return;
+  if(el.reader.hidden||!el["sheet-backdrop"].hidden)return;
   if(e.ctrlKey||e.metaKey||e.altKey)return;
   let dir=0;
   if(e.key==="ArrowLeft"||e.key===" "||e.key==="PageDown")dir=1;
@@ -470,13 +634,19 @@ document.addEventListener("keydown",(e)=>{
   e.preventDefault(); // ボタンにフォーカスがあるときに、スペースで二重にめくらないように
   if(dir>0)nextPage();else prevPage();
 });
-el["reveal-like"].addEventListener("click",()=>{
-  const s=ensureShelf(state.currentId);
+// 保存の付け外し（感想画面と棚の表紙で共通）。like／unlike／relike の送信もここ
+function toggleSave(workId){
+  const s=ensureShelf(workId);
   const on=!(s.likes>0);
   s.likes=on?1:0;s.liked=on;
-  if(on&&!s.likeSent){s.likeSent=true;logEvent("like",{work:state.currentId,n:1});}
-  else logEvent(on?"relike":"unlike",{work:state.currentId});
-  saveState();renderRevealActions();
+  if(on&&!s.likeSent){s.likeSent=true;logEvent("like",{work:workId,n:1});}
+  else logEvent(on?"relike":"unlike",{work:workId});
+  saveState();
+  return on;
+}
+el["reveal-like"].addEventListener("click",()=>{
+  const on=toggleSave(state.currentId);
+  renderRevealActions();
   const btn=el["reveal-like"];
   btn.classList.remove("pop");
   if(on){void btn.offsetWidth;btn.classList.add("pop");}
@@ -531,19 +701,87 @@ el.reveal.addEventListener("click",(e)=>{
 const revealBack=document.getElementById("reveal-prev");
 if(revealBack)revealBack.addEventListener("click",(e)=>{e.stopPropagation();backToText();});
 document.addEventListener("keydown",(e)=>{
-  if(el.reveal.hidden||!el["sheet-backdrop"].hidden||!el["quit-backdrop"].hidden)return;
+  if(el.reveal.hidden||!el["sheet-backdrop"].hidden)return;
   if(e.ctrlKey||e.metaKey||e.altKey)return;
   if(e.key==="ArrowRight"||e.key==="PageUp"){e.preventDefault();backToText();}
 });
 el["reveal-next"].addEventListener("click",goNext);
-el["home-random"].addEventListener("click",startRandom);
+// ホーム：紙片をタップ（指を離した時に確定）→ そのジャンルを「読む」と同じ処理で開く（2026-12-20）
+// 押している間は少し持ち上げる（CSS）。指が紙片の外へずれたら元に戻し、離しても開かない
+document.querySelectorAll(".slip").forEach((b)=>{
+  let down=false,cancelled=false;
+  const lift=(on)=>b.classList.toggle("is-down",on);
+  const inside=(e)=>{const r=b.getBoundingClientRect();return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;};
+  b.addEventListener("pointerdown",(e)=>{if(e.isPrimary===false)return;down=true;cancelled=false;lift(true);});
+  b.addEventListener("pointermove",(e)=>{if(down&&!cancelled&&!inside(e)){cancelled=true;lift(false);}});
+  const off=()=>{down=false;lift(false);};
+  b.addEventListener("pointerup",off);b.addEventListener("pointercancel",()=>{off();cancelled=true;});b.addEventListener("pointerleave",(e)=>{if(e.pointerType==="mouse"&&down){cancelled=true;off();}});
+  b.addEventListener("click",()=>{
+    if(cancelled){cancelled=false;return;}
+    try{localStorage.setItem(HINT_KEY,"1");}catch(e){}
+    setGenre(CARD_GENRE[CARDS.indexOf(b.dataset.card)]);
+    startRandom();
+  });
+});
+el["home-resume"].addEventListener("click",()=>{
+  const r=latestResume();if(!r)return;
+  setGenre(BY_ID.get(r.id).genre);
+  startWork(r.id,r.page);
+});
+// 本文の左上「←」：ホームへ戻る（読みかけは残る）。本文のタップ・スワイプと二重に働かないよう止める
+(function(){
+  const b=document.getElementById("reader-back");
+  b.addEventListener("pointerdown",(e)=>e.stopPropagation());
+  b.addEventListener("pointerup",(e)=>e.stopPropagation());
+  b.addEventListener("click",(e)=>{e.stopPropagation();showHome();});
+  b.addEventListener("keydown",(e)=>e.stopPropagation());
+})();
 el["stats-back"].addEventListener("click",showHome);
+el["settings-back"].addEventListener("click",showHome);
 el["library-back"].addEventListener("click",showHome);
 // メニュー
-function canQuit(){return !el.reader.hidden&&state.mode==="random";}
-function openMenu(){el["sheet-quit"].hidden=!canQuit();el["sheet-backdrop"].hidden=false;el["menu-button"].setAttribute("aria-expanded","true");}
+// メニュー・確認ダイアログが開いている間は、表紙のカルーセルを描かない（iOS Safari で重なって見えた対策。2026-12-20）
+function syncOverlayOpen(){
+  const open=!el["sheet-backdrop"].hidden;
+  document.documentElement.classList.toggle("overlay-open",open);
+}
+new MutationObserver(syncOverlayOpen).observe(el["sheet-backdrop"],{attributes:true,attributeFilter:["hidden"]});
+function openMenu(){el["sheet-backdrop"].hidden=false;el["menu-button"].setAttribute("aria-expanded","true");}
 function closeMenu(){el["sheet-backdrop"].hidden=true;el["menu-button"].setAttribute("aria-expanded","false");}
 el["menu-button"].addEventListener("click",()=>{el["sheet-backdrop"].hidden?openMenu():closeMenu();});
+// つまみ（シート上部）を下にドラッグして閉じる（2026-12-20）。transform と背景の濃さだけを rAF で更新
+(function(){
+  const g=document.getElementById("sheet-grabber"),sheet=document.getElementById("sheet"),bd=el["sheet-backdrop"];
+  let sy=0,dy=0,drag=false,samples=[],raf=0,anim=0;
+  const rm=()=>window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const paint=()=>{raf=0;const h=sheet.offsetHeight||1;sheet.style.transform=`translate3d(0,${dy.toFixed(1)}px,0)`;bd.style.background=`rgba(0,0,0,${(0.4*Math.max(0,1-dy/h)).toFixed(3)})`;};
+  const sched=()=>{if(!raf)raf=requestAnimationFrame(paint);};
+  const reset=()=>{sheet.style.transform="";bd.style.background="";dy=0;};
+  function animateTo(target,dur,done){
+    cancelAnimationFrame(anim);const from=dy;
+    if(rm()||dur===0||from===target){dy=target;paint();done&&done();return;}
+    const t0=performance.now();
+    const step=(now)=>{const u=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-u,3);dy=from+(target-from)*e;paint();if(u<1)anim=requestAnimationFrame(step);else done&&done();};
+    anim=requestAnimationFrame(step);
+  }
+  g.addEventListener("pointerdown",(e)=>{
+    cancelAnimationFrame(anim);drag=true;sy=e.clientY;dy=0;samples=[[performance.now(),e.clientY]];
+    try{g.setPointerCapture(e.pointerId);}catch(_){}
+  });
+  g.addEventListener("pointermove",(e)=>{
+    if(!drag)return;
+    const raw=e.clientY-sy;dy=raw>=0?raw:Math.max(-8,raw*0.08);
+    samples.push([performance.now(),e.clientY]);if(samples.length>6)samples.shift();sched();
+  });
+  const end=()=>{
+    if(!drag)return;drag=false;
+    const h=sheet.offsetHeight||1,a=samples[0],b=samples[samples.length-1];
+    const v=b[0]>a[0]?(b[1]-a[1])/(b[0]-a[0]):0;
+    if(dy>=h*0.25||(dy>10&&v>=0.5)){animateTo(h,220,()=>{closeMenu();reset();});}
+    else animateTo(0,200,reset);
+  };
+  g.addEventListener("pointerup",end);g.addEventListener("pointercancel",end);
+})();
 el["sheet-close"].addEventListener("click",closeMenu);
 el["sheet-backdrop"].addEventListener("click",(e)=>{if(e.target===el["sheet-backdrop"])closeMenu();});
 document.addEventListener("keydown",(e)=>{if(e.key==="Escape"&&!el["sheet-backdrop"].hidden)closeMenu();});
@@ -556,24 +794,20 @@ el["sheet-search"].addEventListener("submit",(e)=>{
 el["sheet-liked"].addEventListener("click",()=>{closeMenu();showLibrary("liked");});
 el["sheet-history"].addEventListener("click",()=>{closeMenu();showLibrary("history");});
 el["sheet-stats"].addEventListener("click",()=>{closeMenu();showStats();});
-el["sheet-quit"].addEventListener("click",()=>{closeMenu();if(canQuit())el["quit-backdrop"].hidden=false;});
-el["quit-cancel"].addEventListener("click",()=>{el["quit-backdrop"].hidden=true;});
-el["quit-backdrop"].addEventListener("click",(e)=>{if(e.target===el["quit-backdrop"])el["quit-backdrop"].hidden=true;});
-el["quit-reveal"].addEventListener("click",()=>{el["quit-backdrop"].hidden=true;dropWork("reveal");addHistory(state.currentId);saveState();showReveal();});
-el["quit-skip"].addEventListener("click",()=>{el["quit-backdrop"].hidden=true;dropWork("skip");state.shownId=null;startWork(drawNext(),0);});
+el["sheet-settings"].addEventListener("click",()=>{closeMenu();showScreen("settings");});
 // 設定
 const rootEl=document.documentElement;
 function repaginate(){
   if(!state.pages.length||!state.currentId)return;
   const offset=state.pages.slice(0,state.page).join("").length;
-  const pages=splitIntoPages(currentWork().body);
+  const pages=splitIntoPages(currentWork().body,currentWork().genre==="詩");
   let acc=0,page=pages.length-1;
   for(let i=0;i<pages.length;i++){if(offset<acc+pages[i].length){page=i;break;}acc+=pages[i].length;}
   state.pages=pages;state.page=page;
   if(!el.reader.hidden)renderPage();
 }
 let resizeTimer=0;
-window.addEventListener("resize",()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(repaginate,150);});
+window.addEventListener("resize",()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{repaginate();syncHome();},150);});
 function applyFontSize(v){
   rootEl.dataset.fontsize=v;
   const r=document.querySelector(`input[name="fontsize"][value="${v}"]`);if(r)r.checked=true;
@@ -582,17 +816,40 @@ function applyFontSize(v){
 document.querySelectorAll('input[name="fontsize"]').forEach((r)=>{
   r.addEventListener("change",()=>{applyFontSize(r.value);try{localStorage.setItem("atogaki_fontsize",r.value);}catch(e){}});
 });
+// ダークモード：オンオフ（鍵 atogaki_theme＝dark／light。未設定はライト）。公開前の hitokuchi_theme_v2 は読み取りだけ（dark→オン、light→オフ）
+function loadTheme(){
+  try{
+    const t=localStorage.getItem("atogaki_theme");if(t==="dark"||t==="light")return t;
+    const v=localStorage.getItem("hitokuchi_theme_v2");if(v==="dark")return "dark";
+  }catch(e){}
+  return "light";
+}
 function applyTheme(t){rootEl.dataset.theme=t;document.getElementById("dark-toggle").setAttribute("aria-checked",String(t==="dark"));}
 document.getElementById("dark-toggle").addEventListener("click",()=>{
   const next=rootEl.dataset.theme==="dark"?"light":"dark";applyTheme(next);
   try{localStorage.setItem("atogaki_theme",next);}catch(e){}
 });
-try{applyFontSize(localStorage.getItem("atogaki_fontsize")||"medium");applyTheme(localStorage.getItem("atogaki_theme")||"light");}
-catch(e){applyFontSize("medium");applyTheme("light");}
+try{applyFontSize(localStorage.getItem("atogaki_fontsize")||"medium");}catch(e){applyFontSize("medium");}
+applyTheme(loadTheme());
+// ジャンル（3本線メニュー。2026-12-20）
+// ジャンルは表紙のカルーセルだけで決める（2026-12-20）。旧版で "all"（すべて）が保存されている端末は、文庫（小説）へ読み替える
+function loadGenre(){try{const g=localStorage.getItem(GENRE_KEY);if(g==="all"){state.genre="小説";localStorage.setItem(GENRE_KEY,"小説");}else if(GENRES.includes(g))state.genre=g;}catch(e){}}
+function syncGenreRadios(){}
+function setGenre(g){
+  if(!GENRES.includes(g)||g===state.genre)return;
+  state.genre=g;
+  try{localStorage.setItem(GENRE_KEY,g);}catch(e){}
+  state.bag=[];
+  closeMenu();syncHome();
+  // 読書中で、いまの作品が新しいジャンルに合わないときだけ、次のランダム作品へ（開示中は作品を変えない）
+  const w=currentWork();
+  if(!el.reader.hidden&&state.mode==="random"&&(!w||!inGenre(w))){state.shownId=null;startWork(drawNext(),0);}
+}
 // コメント（感想）機能は本人の判断で外した（2026-12-15）。
 // スプレッドシートに届いている過去の感想はそのまま残る。受け取り口（COMMENT_ENDPOINT）は読書の記録といいねの集計に引き続き使う。
 // 初期表示
-loadState();
+loadGenre();syncGenreRadios();
+loadState();loadResume();
 logEvent("open",{date:localDate(Date.now()),group:GROUP});
 // 2回目以降はホーム画面から（開いた瞬間に読み始めない。2026-12-15）
 showHome();
