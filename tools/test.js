@@ -158,13 +158,32 @@ w.fetch = (u, o) => { if (o && o.body) sent.push(JSON.parse(o.body)); return Pro
 const like = $(w, "reveal-like"), cid = w.__state.currentId;
 like.click();
 check("いいねで付く", w.__state.shelf[cid].likes === 1 && like.getAttribute("aria-pressed") === "true" && like.classList.contains("selected"));
-check("保存：自分の分だけ表示（保存済み）", $(w, "reveal-like-count").textContent === "保存済み");
+check("保存：自分の分だけ表示（保存済み）", $(w, "reveal-like-label").textContent === "保存済み");
 like.click();
-check("保存：外すと数字なし", $(w, "reveal-like-count").textContent === "");
+check("保存：外すと「保存する」に戻る（数字なし）", $(w, "reveal-like-label").textContent === "保存する");
 check("もう一度で外れる", w.__state.shelf[cid].likes === 0 && like.getAttribute("aria-pressed") === "false");
 like.click();
 const kinds = sent.filter((b) => b.kind === "log").map((b) => b.event.type + (b.event.n ? ":" + b.event.n : ""));
 check("likeは1回だけ送る", kinds.filter((k) => k.startsWith("like")).join() === "like:1" && kinds.includes("unlike") && kinds.includes("relike"), kinds);
+// ---- 開示画面を本の奥付のように静かに（2026-12-21、版 20261221-5）----
+{
+  const css = read("style.css"), rv = $(wReveal, "reveal");
+  check("奥付：「気に入ったら」の文言が無い", !rv.textContent.includes("気に入ったら") && !read("index.html").includes("気に入ったら") && !read("app.js").includes("気に入ったら"));
+  check("奥付：保存・シェア・次へが存在", !!$(wReveal, "reveal-like") && !!$(wReveal, "reveal-share") && !!$(wReveal, "reveal-next"));
+  check("奥付：保存・シェア・次へは44px以上の押す範囲（CSS）", [".rv-act", ".rv-next"].every((c) => new RegExp("\\" + c + " \\{[^}]*min-height: 44px").test(css)));
+  check("奥付：保存の aria（label=保存・pressed）を維持", $(wReveal, "reveal-like").getAttribute("aria-label") === "保存" && $(wReveal, "reveal-like").hasAttribute("aria-pressed"));
+  check("奥付：未保存は「保存する」・保存済みは「保存済み」と表示が変わる", (() => { const lb = $(wReveal, "reveal-like-label"), b = $(wReveal, "reveal-like"); const a0 = lb.textContent, p0 = b.getAttribute("aria-pressed"); b.click(); const a1 = lb.textContent, p1 = b.getAttribute("aria-pressed"); b.click(); const saved0 = p0 === "true"; return a0 === (saved0 ? "保存済み" : "保存する") && a1 === (saved0 ? "保存する" : "保存済み") && p1 === String(!saved0) && lb.textContent === a0; })());
+  check("奥付：シェアの文言", $(wReveal, "reveal-share").textContent.trim() === "シェアする");
+  check("奥付：円・ピル・黒い大ボタンを使わない（旧クラスが無い）", !rv.querySelector(".jump-circle, .jump-share, .primary-button, .reveal-call, .jump-actions"));
+  const order = [...rv.querySelectorAll("#reveal-title, #reveal-author, #reveal-footer, #reveal-like, #reveal-share, #reveal-next, #reveal-count")].map((e) => e.id);
+  check("奥付：これまで N 本は一番下（DOM順の最後）", order.join() === "reveal-title,reveal-author,reveal-footer,reveal-like,reveal-share,reveal-next,reveal-count" && rv.lastElementChild.id === "reveal-count", order);
+  check("奥付：これまで N 本の文言", /^これまで \d+ 本$/.test($(wReveal, "reveal-count").textContent));
+  check("奥付：罫線1本（題名・作者の下、底本の上）", rv.querySelectorAll(".rv-rule").length === 1 && $(wReveal, "reveal-author").compareDocumentPosition(rv.querySelector(".rv-rule")) & 4 && rv.querySelector(".rv-rule").compareDocumentPosition($(wReveal, "reveal-footer")) & 4);
+  check("奥付：スクロールなし（overflow hidden）・影なし", /#reveal \{[^}]*overflow: hidden/.test(css) && !/#reveal[^{]*\{[^}]*box-shadow/.test(css) && !/\.rv-[a-z]+ \{[^}]*box-shadow/.test(css));
+  check("奥付：フェード0.4秒・reduced-motion で省略", /\.rv-main \{[^}]*rv-fade 0\.4s/.test(css) && /prefers-reduced-motion: reduce\) \{ \.rv-main, \.rv-actions, \.rv-count \{ animation: none/.test(css));
+  check("奥付：底本・出典は13px以上", /\.reveal-footer \{[^}]*font-size: 13px/.test(css));
+  check("奥付：題名・作者名は縦書きにしない", !/writing-mode/.test(css.slice(css.indexOf("開示画面（2026-12-21、版 20261221-5）"))));
+}
 const clickAt = (x) => $(w, "reveal").dispatchEvent(new w.MouseEvent("click", { bubbles: true, clientX: x }));
 w.HTMLElement.prototype.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 800, right: 400, bottom: 800 });
 clickAt(100);
@@ -366,7 +385,7 @@ check("縦書きの指定", /\.page-text \{[^}]*writing-mode: vertical-rl/.test(
 }
 // 10 コメント機能は外した（2026-12-15）
 check("コメントのボタン・一覧・書く画面なし", !$(w, "reveal-comment") && !$(w, "comment-list") && !$(w, "comment-sheet-backdrop") && !w.document.querySelector(".comments"));
-check("保存ボタンは残る", !!$(w, "reveal-like") && !!$(w, "reveal-like-count"));
+check("保存ボタンは残る", !!$(w, "reveal-like") && !!$(w, "reveal-like-label"));
 check("感想を送らない", !sent.some((b) => b.kind === "comment"));
 // 15 ジャンルと表紙のカルーセル（2026-12-20）
 {
@@ -601,7 +620,7 @@ check("感想を送らない", !sent.some((b) => b.kind === "comment"));
   const ttl = (idx.match(/<title>([^<]*)<\/title>/) || [])[1] || "";
   check("title：新文言（30字以内・題名は伏せるとは書かない）", ttl === "ふみくじ文庫｜本選びに疲れたら、1本だけ引く短い名作" && [...ttl].length <= 30 && !/題名も|タイトルも/.test(ttl), ttl);
   check("og:title は title と別の指定文言", idx.includes('<meta property="og:title" content="ふみくじ文庫｜誰が書いたか分からない、短い名作">') && !/タイトルも作者も/.test(idx));
-  check("版：index.html の ?v は 20261221-4 にそろう", (idx.match(/\?v=([0-9-]+)/g) || []).every((x) => x === "?v=20261221-4") && (idx.match(/\?v=/g) || []).length === 3);
+  check("版：index.html の ?v は 20261221-5 にそろう", (idx.match(/\?v=([0-9-]+)/g) || []).every((x) => x === "?v=20261221-5") && (idx.match(/\?v=/g) || []).length === 3);
 
   // 初回の説明：初回だけ。紙片を一度タップしたら以後は出さない。読みかけのある端末には出さない（続きからと重ならない）
   const f1 = boot();
@@ -706,7 +725,7 @@ check("感想を送らない", !sent.some((b) => b.kind === "comment"));
   v.matchMedia = () => ({ matches: true, addEventListener() {}, addListener() {} });
   pe(gb, "pointerdown", 100); pe(gb, "pointermove", 300); pe(gb, "pointerup", 300);
   check("つまみ：下に大きくドラッグで閉じる", $(v, "sheet-backdrop").hidden && $(v, "menu-button").getAttribute("aria-expanded") === "false");
-  check("保存アイコンはしおり形", !!$(v, "reveal-like").querySelector(".jump-icon-bookmark"));
+  check("保存アイコンはしおり形", !!$(v, "reveal-like").querySelector(".rv-mark"));
   $(v, "menu-button").click();
   return Promise.resolve().then(() => {
     check("メニュー表示中は overlay-open", root.classList.contains("overlay-open"));

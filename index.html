@@ -24,7 +24,7 @@
 /* 最初の描画で配色を当てる（ちらつき防止）。保存値：atogaki_theme（dark／light）。未設定はライト。公開前の一時的な hitokuchi_theme_v2 は読み取りだけ（dark→ダーク、light→ライト） */
 (function(){try{var t=localStorage.getItem("atogaki_theme"),v=localStorage.getItem("hitokuchi_theme_v2");if(t!=="dark"&&t!=="light")t=v==="dark"?"dark":"light";document.documentElement.dataset.theme=t;}catch(e){}})();
 </script>
-<link rel="stylesheet" href="style.css?v=20261221-4">
+<link rel="stylesheet" href="style.css?v=20261221-5">
 </head>
 <body>
 <div id="app">
@@ -142,29 +142,26 @@
     <button id="reveal-prev" type="button" class="page-arrow page-arrow-prev" aria-label="本文に戻る" title="本文に戻る（→ キー）">
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7"/></svg>
     </button>
-    <p class="screen-label" id="reveal-count"></p>
-    <h2 id="reveal-title" class="reveal-title"></h2>
-    <div class="reveal-author-row">
-      <p id="reveal-author" class="reveal-author"></p>
-      <p id="reveal-ai-label" class="ai-label" hidden>AI</p>
-    </div>
-    <button id="reveal-footer" type="button" class="reveal-footer" aria-label="底本・出典の全文を見る"></button>
-    <!-- いいね（押す／外す）。コメント機能は本人の判断で外した（2026-12-15） -->
-    <p class="reveal-call">気に入ったら、保存してね！</p>
-    <div class="jump-actions">
-      <div class="jump-col">
-        <button id="reveal-like" type="button" class="jump-circle jump-circle-large" aria-label="保存" aria-pressed="false">
-          <svg class="jump-icon jump-icon-thumb jump-icon-bookmark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1z"/></svg>
-          <span class="jump-like-times">保存</span>
-        </button>
-        <p id="reveal-like-count" class="jump-count">—</p>
+    <div class="rv-main">
+      <h2 id="reveal-title" class="reveal-title"></h2>
+      <div class="reveal-author-row">
+        <p id="reveal-author" class="reveal-author"></p>
+        <p id="reveal-ai-label" class="ai-label" hidden>AI</p>
       </div>
+      <hr class="rv-rule">
+      <button id="reveal-footer" type="button" class="reveal-footer" aria-label="底本・出典の全文を見る"></button>
     </div>
-    <button id="reveal-share" type="button" class="jump-share">
-      <svg class="jump-icon jump-icon-share" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 15V3M7 8l5-5 5 5M5 15v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5"/></svg>
-      <span>この話をシェアする</span>
-    </button>
-    <button id="reveal-next" type="button" class="primary-button"></button>
+    <div class="rv-actions">
+      <div class="rv-row">
+        <button id="reveal-like" type="button" class="rv-act" aria-label="保存" aria-pressed="false">
+          <svg class="rv-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1z"/></svg>
+          <span id="reveal-like-label">保存する</span>
+        </button>
+        <button id="reveal-share" type="button" class="rv-act">シェアする</button>
+      </div>
+      <button id="reveal-next" type="button" class="rv-next"></button>
+    </div>
+    <p class="rv-count" id="reveal-count"></p>
   </section>
 
   <div id="sheet-backdrop" hidden>
@@ -185,7 +182,7 @@
 
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-<script src="data.js?v=20261221-4"></script>
-<script src="app.js?v=20261221-4"></script>
+<script src="data.js?v=20261221-5"></script>
+<script src="app.js?v=20261221-5"></script>
 </body>
 </html>

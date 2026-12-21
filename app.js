@@ -49,7 +49,7 @@ const state = {
 const el = {};
 ["progress","menu-button","home","home-hint","home-intro","titlepage","titlepage-back","titlepage-title","titlepage-open","home-resume","reader-back","home-random","home-essay","home-poem","stats","stats-total","stats-week","stats-streak","stats-back",
  "library","library-heading","library-list","library-prev","library-page-info","library-next","library-back","reader","reader-head","page-text","page-indicator",
- "reveal","reveal-count","reveal-title","reveal-author","reveal-ai-label","reveal-footer","reveal-like","reveal-like-count","reveal-share","reveal-next","toast",
+ "reveal","reveal-count","reveal-title","reveal-author","reveal-ai-label","reveal-footer","reveal-like","reveal-like-label","reveal-share","reveal-next","toast",
  "sheet-backdrop","sheet-search","search-input","sheet-home","sheet-liked","sheet-history","sheet-stats","sheet-settings","settings","settings-back","sheet-close"].forEach((id)=>{el[id]=document.getElementById(id);});
 
 // ---- ページ分割（既存ロジック再利用） ----
@@ -472,12 +472,12 @@ function renderRevealActions(){
   el["reveal-like"].classList.toggle("selected",s.likes>0);
   el["reveal-like"].setAttribute("aria-pressed",String(s.likes>0));
   if(!SHOW_TOTAL_SAVES){
-    el["reveal-like-count"].textContent=s.likes>0?"保存済み":"";
+    el["reveal-like-label"].textContent=s.likes>0?"保存済み":"保存する";
   }else if(countsBase&&countsBase.workId===state.currentId&&countsBase.likes!==null){
-    el["reveal-like-count"].textContent=formatCount(Math.max(0,countsBase.likes+(s.likes-countsBase.ownLikes)));
+    el["reveal-like-label"].textContent=formatCount(Math.max(0,countsBase.likes+(s.likes-countsBase.ownLikes)));
   }else{
     // 集計が取れるまでは、いいねは自分の分だけ
-    el["reveal-like-count"].textContent=formatCount(s.likes);
+    el["reveal-like-label"].textContent=formatCount(s.likes);
   }
 }
 async function fetchCounts(workId){
@@ -719,11 +719,8 @@ function toggleSave(workId){
   return on;
 }
 el["reveal-like"].addEventListener("click",()=>{
-  const on=toggleSave(state.currentId);
+  toggleSave(state.currentId);
   renderRevealActions();
-  const btn=el["reveal-like"];
-  btn.classList.remove("pop");
-  if(on){void btn.offsetWidth;btn.classList.add("pop");}
 });
 // シェア（開示画面）。「選ばない出会い」を売りにするため、作品名・作者は書かない文面にする（題名は読む前に見えるが、シェア文には入れない）。
 // 代替案: 読んだ作品への言及として作者名だけ入れる（例:「知らないまま読んだら、○○だった。ふみくじ文庫」）。
