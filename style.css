@@ -927,13 +927,16 @@ html, body { position: fixed; inset: 0; width: 100%; height: 100%; overscroll-be
    保存・シェアは小さな文字の操作を横に、「次の作品へ」は細い枠線。「これまで N 本」は一番下に小さく。白黒のみ・影なし */
 #reveal {
   width: 100%; box-sizing: border-box;
-  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 3.8fr) auto minmax(0, 6.2fr);
   justify-items: center; align-items: center; overflow: hidden;
   padding: clamp(24px, 4dvh, 44px) 28px calc(clamp(18px, 3dvh, 30px) + env(safe-area-inset-bottom));
 }
 #reveal[hidden] { display: none; }
-.rv-main { grid-column: 1; grid-row: 2; width: 100%; max-width: 340px; display: flex; flex-direction: column; align-items: center; animation: rv-fade 0.4s ease-out both; }
+.rv-below { grid-column: 1; grid-row: 3; align-self: start; width: 100%; max-width: 340px; display: flex; flex-direction: column; align-items: center; animation: rv-fade 0.4s ease-out both; }
+.rv-main { width: 100%; display: flex; flex-direction: column; align-items: center; }
 .reveal-title {
+  grid-column: 1; grid-row: 2; max-width: 340px; text-align: center;
+  animation: rv-fade 0.4s ease-out both;
   font-size: clamp(21px, 3.5dvh, 27px); font-weight: 600; line-height: 1.45; letter-spacing: 0.06em; margin: 0; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
 }
@@ -941,14 +944,14 @@ html, body { position: fixed; inset: 0; width: 100%; height: 100%; overscroll-be
 .reveal-author { margin: 0; font-size: 16px; letter-spacing: 0.1em; line-height: 1.5; overflow-wrap: anywhere; }
 .ai-label { margin: 0; font-size: 12px; letter-spacing: 0.15em; padding: 1px 8px; border: 1px solid var(--muted); border-radius: 2px; color: var(--muted); }
 .ai-label[hidden] { display: none; }
-.rv-rule { width: 56px; height: 0; margin: clamp(14px, 2.6dvh, 24px) 0 clamp(2px, 0.6dvh, 6px); border: 0; border-top: 1px solid var(--muted); }
+.rv-rule { width: 56px; height: 0; margin: clamp(10px, 2dvh, 18px) 0 0; border: 0; border-top: 1px solid var(--muted); }
 .reveal-footer {
   font-family: inherit; font-size: 13px; line-height: 1.5; letter-spacing: 0.08em; color: var(--muted);
   background: none; border: none; cursor: pointer; min-height: 44px; padding: 0 12px;
   text-decoration: underline; text-underline-offset: 3px; max-width: 100%;
 }
 .reveal-footer[hidden] { display: none; }
-.rv-actions { grid-column: 1; grid-row: 3; align-self: start; display: flex; flex-direction: column; align-items: center; gap: clamp(4px, 1.2dvh, 12px); padding-top: clamp(12px, 3.5dvh, 36px); animation: rv-fade 0.4s ease-out both; }
+.rv-actions { display: flex; flex-direction: column; align-items: center; gap: clamp(2px, 0.8dvh, 8px); padding-top: 0; }
 .rv-row { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .rv-act {
   font-family: inherit; font-size: 14px; letter-spacing: 0.08em; color: var(--muted);
@@ -968,5 +971,5 @@ html, body { position: fixed; inset: 0; width: 100%; height: 100%; overscroll-be
 @keyframes rv-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes rv-fade-soft { from { opacity: 0; } to { opacity: 0.75; } }
 .rv-count { animation-name: rv-fade-soft; }
-@media (prefers-reduced-motion: reduce) { .rv-main, .rv-actions, .rv-count { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .reveal-title, .rv-below, .rv-count { animation: none; } }
 @media (hover: hover) and (pointer: fine) { .rv-act:hover, .rv-next:hover { color: var(--text); border-color: var(--text); } .rv-act:hover { border-color: transparent; } }

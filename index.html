@@ -24,7 +24,7 @@
 /* 最初の描画で配色を当てる（ちらつき防止）。保存値：atogaki_theme（dark／light）。未設定はライト。公開前の一時的な hitokuchi_theme_v2 は読み取りだけ（dark→ダーク、light→ライト） */
 (function(){try{var t=localStorage.getItem("atogaki_theme"),v=localStorage.getItem("hitokuchi_theme_v2");if(t!=="dark"&&t!=="light")t=v==="dark"?"dark":"light";document.documentElement.dataset.theme=t;}catch(e){}})();
 </script>
-<link rel="stylesheet" href="style.css?v=20261221-5">
+<link rel="stylesheet" href="style.css?v=20261221-6">
 </head>
 <body>
 <div id="app">
@@ -142,8 +142,9 @@
     <button id="reveal-prev" type="button" class="page-arrow page-arrow-prev" aria-label="本文に戻る" title="本文に戻る（→ キー）">
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7"/></svg>
     </button>
+    <h2 id="reveal-title" class="reveal-title"></h2>
+    <div class="rv-below">
     <div class="rv-main">
-      <h2 id="reveal-title" class="reveal-title"></h2>
       <div class="reveal-author-row">
         <p id="reveal-author" class="reveal-author"></p>
         <p id="reveal-ai-label" class="ai-label" hidden>AI</p>
@@ -160,6 +161,7 @@
         <button id="reveal-share" type="button" class="rv-act">シェアする</button>
       </div>
       <button id="reveal-next" type="button" class="rv-next"></button>
+    </div>
     </div>
     <p class="rv-count" id="reveal-count"></p>
   </section>
@@ -182,7 +184,7 @@
 
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-<script src="data.js?v=20261221-5"></script>
-<script src="app.js?v=20261221-5"></script>
+<script src="data.js?v=20261221-6"></script>
+<script src="app.js?v=20261221-6"></script>
 </body>
 </html>
