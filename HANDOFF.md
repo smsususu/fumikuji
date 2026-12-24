@@ -191,3 +191,4 @@ NODE_PATH=$HOME/projects/fumikuji-test/node_modules node tools/test.js .
 - Supabase 側：メール認証はオフ（Googleのみ）。Redirect URLs は https://fumikuji.com/*（試験用の 127.0.0.1:8767 は削除すること）。
 - tools/test.js は 300 項目（合体の規則、差分送信、メール表示など）。
 
+2026-12-24：画面の位置・大きさを実際のブラウザで測る検査 tools/layout_check.html を追加（jsdom では測れない部分）。リポジトリ直下で `python3 -m http.server 8768 --bind 127.0.0.1` を動かし、ブラウザで http://127.0.0.1:8768/tools/layout_check.html を開くと、375×812・375×667・360×640 の3つの画面で、ホーム・設定・感想画面（通常／検索から）が1画面に収まるか、題名の中心が約4割か、押すボタンが44px以上か、重ならず画面内か、底本が13px以上かを測り、タイトルに「OK n / FAIL m」を出す（45項目、全部ok）。?dev=1 で開くので記録は送らない。題名は毎回ランダムな作品なので、長い題名の確認は複数回開いて行う。
