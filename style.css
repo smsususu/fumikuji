@@ -975,3 +975,15 @@ html, body { position: fixed; inset: 0; width: 100%; height: 100%; overscroll-be
 .rv-count { animation-name: rv-fade-soft; }
 @media (prefers-reduced-motion: reduce) { .reveal-title, .rv-below, .rv-count { animation: none; } }
 @media (hover: hover) and (pointer: fine) { .rv-act:hover, .rv-next:hover { color: var(--text); border-color: var(--text); } .rv-act:hover { border-color: transparent; } }
+
+/* アカウント（任意・2026-12-24）：設定画面の静かな1ブロック。白黒・小さな文字 */
+.acct { width: min(360px, 100%); margin: 0 0 clamp(10px, 2dvh, 18px); padding: 10px 4px 0; border-top: 1px solid var(--muted); display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.acct[hidden] { display: none; }
+.acct-title { margin: 0; font-size: 14px; letter-spacing: 0.1em; color: var(--text); font-weight: 400; }
+.acct-note { margin: 0; text-indent: 0; text-align: left; font-size: 13px; line-height: 1.7; color: var(--muted); }
+.acct-btn { font-family: inherit; font-size: 14px; letter-spacing: 0.08em; color: var(--text); background: none; border: 1px solid var(--muted); border-radius: 2px; min-height: 44px; padding: 0 16px; margin-top: 4px; cursor: pointer; }
+.acct-btn[hidden], .acct-note[hidden] { display: none; }
+.acct-danger { color: var(--muted); border-color: transparent; text-decoration: underline; text-underline-offset: 3px; padding-left: 0; }
+.acct-link { font-size: 13px; color: var(--muted); min-height: 44px; display: inline-flex; align-items: center; text-decoration: underline; text-underline-offset: 3px; }
+.library-login-note { font-size: 13px; }
+.library-login-note[hidden] { display: none; }

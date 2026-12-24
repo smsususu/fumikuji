@@ -257,6 +257,7 @@ function saveState(){
     try{localStorage.setItem(RESUME_KEY,JSON.stringify(state.resume));}catch(e){}
   }
   try{localStorage.setItem(STATE_KEY,JSON.stringify({currentId:state.currentId,page:state.page,bag:state.bag,shelf:state.shelf,readCount:state.readCount,history:state.history,reads:state.reads}));}catch(e){}
+  try{if(window.FumikujiSync)window.FumikujiSync.changed();}catch(e){} // ログイン中だけクラウドへ（2026-12-24）
 }
 function loadState(){
   try{
@@ -716,6 +717,7 @@ function toggleSave(workId){
   s.likes=on?1:0;s.liked=on;
   if(on&&!s.likeSent){s.likeSent=true;logEvent("like",{work:workId,n:1});}
   else logEvent(on?"relike":"unlike",{work:workId});
+  s.ut=Date.now(); // 付け外しの時刻（端末間で新しい方を採るため）
   saveState();
   return on;
 }
@@ -937,4 +939,49 @@ loadGenre();syncGenreRadios();
 loadState();loadResume();
 logEvent("open",{date:localDate(Date.now()),group:GROUP});
 // 2回目以降はホーム画面から（開いた瞬間に読み始めない。2026-12-15）
+// ---- Googleログイン（任意。sync.js が無い・キーが空なら何も出ない）。2026-12-24 ----
+(function(){
+  const S=window.FumikujiSync;if(!S)return;
+  const $a=(id)=>document.getElementById(id);
+  const box=$a("acct");
+  S.init({
+    getSnapshot:()=>({shelf:state.shelf,history:state.history,reads:state.reads,readCount:state.readCount}),
+    isWork:(id)=>BY_ID.has(id),
+    applyMerged:(m)=>{
+      state.shelf=m.shelf;for(const id of Object.keys(state.shelf))ensureShelf(id);
+      state.history=m.history;state.reads=m.reads;state.readCount=m.readCount;
+      saveState();syncHome();
+      if(!el.library.hidden&&typeof renderLibrary==="function")try{renderLibrary();}catch(e){}
+    },
+    onStatus:render
+  });
+  function render(){
+    const i=S.info();
+    if(!box)return;
+    box.hidden=!i.enabled;
+    const out=i.status==="out"||i.status==="off";
+    $a("acct-login").hidden=!out;
+    $a("acct-note").hidden=!out;
+    $a("acct-state").hidden=out;
+    $a("acct-logout").hidden=out;
+    $a("acct-delete").hidden=out;
+    if(!out){
+      const t={syncing:"同期中…",ok:"同期しました",error:"同期できていません（読書はそのまま続けられます）"}[i.status]||"";
+      $a("acct-state").textContent="ログイン中："+i.email+"　"+t;
+    }
+    const ln=$a("library-login-note");if(ln)ln.hidden=!(i.enabled&&out);
+  }
+  $a("acct-login").addEventListener("click",()=>S.login());
+  $a("acct-logout").addEventListener("click",()=>S.logout());
+  let armed=0;
+  $a("acct-delete").addEventListener("click",(e)=>{
+    const b=e.currentTarget;
+    if(!armed){armed=1;b.textContent="もう一度押すと、クラウドのデータを削除します";setTimeout(()=>{armed=0;b.textContent="退会（クラウドのデータを削除）";},6000);return;}
+    armed=0;b.textContent="退会（クラウドのデータを削除）";
+    S.deleteAccount().then((ok)=>{if(ok)showToast("退会しました（この端末の記録は残っています）");});
+  });
+  const ln=$a("library-login-note");
+  if(ln)ln.addEventListener("click",()=>showScreen("settings"));
+  render();
+})();
 showHome();

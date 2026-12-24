@@ -190,6 +190,37 @@ check("likeは1回だけ送る", kinds.filter((k) => k.startsWith("like")).join(
   check("奥付：底本・出典は13px以上", /\.reveal-footer \{[^}]*font-size: 13px/.test(css));
   check("奥付：題名・作者名は縦書きにしない", css.indexOf("/* 開示画面（2026-12-21") > 0 && !/writing-mode/.test(css.slice(css.indexOf("/* 開示画面（2026-12-21"))));
 }
+// ---- Googleログインの同期（2026-12-24）：合体は足し算のみ ----
+{
+  const sw = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" }).window;
+  sw.eval(read("sync.js"));
+  const S = sw.FumikujiSync, T = (s) => new Date(s).toISOString();
+  const L = (o) => Object.assign({ shelf: {}, history: [], reads: [], readCount: 0 }, o);
+  let m = S.merge(L({ shelf: { a: { saved: true, liked: true, likes: 1, finished: true } }, history: [{ id: "a", t: 1000 }], reads: [1000], readCount: 1 }), { shelf: [], history: [] });
+  check("同期：クラウドが空でも端末の保存・履歴は消えない", m.shelf.a.saved && m.shelf.a.finished && m.history.length === 1 && m.readCount === 1);
+  m = S.merge(L(), { shelf: [{ work_id: "b", saved: true, liked: true, finished: true, updated_at: T(5e12 / 1000) }], history: [{ work_id: "b", read_at: T(1.7e12) }] });
+  check("同期：端末が空ならクラウドの内容が出る", m.shelf.b.saved && m.shelf.b.finished && m.history[0].id === "b" && m.reads.length === 1 && m.readCount === 1);
+  m = S.merge(L({ shelf: { c: { saved: true, likes: 1, liked: true, ut: 2e12 } } }), { shelf: [{ work_id: "c", saved: false, liked: false, finished: false, updated_at: T(1e12) }], history: [] });
+  check("同期：端末の方が新しければ保存のまま", m.shelf.c.saved === true);
+  m = S.merge(L({ shelf: { c: { saved: true, likes: 1, liked: true, ut: 1e12 } } }), { shelf: [{ work_id: "c", saved: false, liked: false, finished: false, updated_at: T(2e12) }], history: [] });
+  check("同期：クラウドで外した操作の方が新しければ外れる（復活しない）", m.shelf.c.saved === false && m.shelf.c.likes === 0);
+  m = S.merge(L({ shelf: { d: { saved: true, likes: 1, liked: true } } }), { shelf: [{ work_id: "d", saved: false, liked: false, finished: false, updated_at: T(0) }], history: [] });
+  check("同期：時刻が不明なときは足し算（保存を失わない）", m.shelf.d.saved === true);
+  m = S.merge(L({ history: [{ id: "a", t: 1.7e12 }], reads: [1.7e12] }), { shelf: [], history: [{ work_id: "a", read_at: T(1.7e12 + 2000) }] });
+  check("同期：同じ読了を二重に数えない（5秒以内は同一）", m.reads.length === 1 && m.history.length === 1);
+  m = S.merge(L({ history: [{ id: "a", t: 1.7e12 }], reads: [1.7e12] }), { shelf: [], history: [{ work_id: "a", read_at: T(1.7e12 + 86400000) }, { work_id: "zz", read_at: T(1.6e12) }] }, (id) => id !== "zz");
+  check("同期：別の日の読了は足され、存在しない作品は無視、履歴は作品ごとに最新1件", m.reads.length === 2 && m.history.length === 1 && m.history[0].t === 1.7e12 + 86400000);
+  const rows = S.toRows({ shelf: { a: { saved: true, liked: true, likes: 1, finished: false, ut: 1.7e12 }, e: { saved: false, finished: false } }, history: [{ id: "a", t: 1.7e12 }, { id: "x", t: 0 }] }, "U");
+  check("同期：送る行は、意味のある作品だけ・時刻なしの履歴は送らない", rows.shelf.length === 1 && rows.shelf[0].saved && rows.history.length === 1);
+  const sent = {}; sw.eval("0");
+  const d1 = S.diffRows(rows, sent);
+  check("同期：差分送信（2回目は空）", d1.shelf.length === 1 && S.diffRows(rows, { "s:a": JSON.stringify([true, true, false, rows.shelf[0].updated_at]), ["h:a|" + rows.history[0].read_at]: 1 }).shelf.length === 0);
+  check("同期：メールは一部だけ表示", S.maskEmail("abc@gmail.com") === "a***@gmail.com");
+  const hv = boot({ hitokuchi_cover_seen: "1" });
+  check("同期：sync.js が無い・キーが無くても動く（設定にアカウント欄は出ない）", !!hv.document.getElementById("acct") && hv.document.getElementById("acct").hidden !== false);
+  check("同期：privacy.html がある", fs.existsSync(DIR + "/privacy.html"));
+}
+
 const clickAt = (x) => $(w, "reveal").dispatchEvent(new w.MouseEvent("click", { bubbles: true, clientX: x }));
 w.HTMLElement.prototype.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 800, right: 400, bottom: 800 });
 clickAt(100);
@@ -626,7 +657,7 @@ check("感想を送らない", !sent.some((b) => b.kind === "comment"));
   const ttl = (idx.match(/<title>([^<]*)<\/title>/) || [])[1] || "";
   check("title：新文言（30字以内・題名は伏せるとは書かない）", ttl === "ふみくじ文庫｜本選びに疲れたら、1本だけ引く短い名作" && [...ttl].length <= 30 && !/題名も|タイトルも/.test(ttl), ttl);
   check("og:title は title と別の指定文言", idx.includes('<meta property="og:title" content="ふみくじ文庫｜誰が書いたか分からない、短い名作">') && !/タイトルも作者も/.test(idx));
-  check("版：index.html の ?v は VER にそろう", (idx.match(/\?v=([0-9-]+)/g) || []).every((x) => x === "?v=" + VER) && (idx.match(/\?v=/g) || []).length === 3);
+  check("版：index.html の ?v は VER にそろう", (idx.match(/\?v=([0-9-]+)/g) || []).every((x) => x === "?v=" + VER) && (idx.match(/\?v=/g) || []).length === 4);
 
   // 初回の説明：初回だけ。紙片を一度タップしたら以後は出さない。読みかけのある端末には出さない（続きからと重ならない）
   const f1 = boot();

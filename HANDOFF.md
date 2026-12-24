@@ -181,3 +181,13 @@ NODE_PATH=$HOME/projects/fumikuji-test/node_modules node tools/test.js .
 2026-12-21（版 20261221-6・未公開）：開示画面の配置だけ調整。題名の中心が画面高さの約40%に来るよう、行を 3.8fr：題名：6.2fr にし、題名の下に（作者→罫線→底本・出典→保存・シェア→次へ）をまとめて置いた（題名だけ別の行）。375×812 で中心Y=324.5（0.400）、375×667 で266.5（0.400）。長い題名（3行）は0.411。余白を詰め、題名の上と次への下の空きは約1：0.8〜0.9（3行題名の375×667は1：0.58）。tools/test.js は 285 項目。
 2026-12-24（版 20261224-1・公開済み、コミット 4de9c18、戻せるタグ before-20261224）：新美南吉「デンデンムシノ　カナシミ」（aozora-043403、653字、ジャンル小説）を追加。344本。
 2026-12-24（版 20261224-2・未公開）：感想画面（開示画面）の「次の作品へ」の下に小さな文字の「ホームに戻る」ボタン（id reveal-home）を追加（角倉さんの依頼）。検索・読み返しから来たときは「次の作品へ」が既に「ホームに戻る」なので隠す。あわせて tools/test.js を直した：①奥付の「縦書きにしない」検査が、CSSに無い目印（版入りの文字列）を探して常に通っていたので、実在する目印に変更。②版の文字列を試験に直書きせず index.html の data.js の ?v から読む。③ホームに戻るボタンと、奥付CSSの主要ブロックが実在するかの検査を追加。tools/test.js は 288 項目。
+2026-12-24（版 20261224-3・Googleログイン）：任意のGoogleログインとクラウド同期を追加。ログインしなくても今までどおり読める。
+- 構成：Supabase（プロジェクト fumikuji、Tokyo、無料）。表は profiles／shelf（保存・いいね・読了）／history（読書履歴）。行レベルセキュリティで自分の行だけ。足あとは history から計算。SQL は tools/supabase_setup.sql（と追加の権限 tools/supabase_grants.sql）。
+- コード：sync.js（合体・送信・ログイン・ログアウト・退会）。supabase-js 2.121.0 は vendor/ に同梱し、ログイン済みの端末か「ログイン」を押したときだけ読み込む。app.js は saveState の末尾と toggleSave（付け外しの時刻 ut）と末尾の連携だけ。UIは設定画面の「アカウント（任意）」と、保存した話の画面の案内1行。
+- 公開してよい値：Supabase の URL と publishable キー（sync.js に記載）。隠す値（コードに入れない）：secret/service_role キー、Google のクライアントシークレット（Supabase の管理画面にだけ入れてある）、DBパスワード。
+- 合体は足し算のみ。保存を外した操作だけ、更新時刻が新しい方を採る。初回ログイン時に端末の記録を鍵 fumikuji_backup_before_login に退避。同期に失敗しても読書は止まらない。
+- 読者数：Supabase の SQL Editor で（tools/supabase_setup.sql の末尾に式）。未ログインの読者はこれまでどおりスプレッドシート側。
+- Google：同意画面は「本番」、権限は email・profile・openid のみ。privacy.html は公開済み（連絡先 @fumikuji_bunko）。
+- Supabase 側：メール認証はオフ（Googleのみ）。Redirect URLs は https://fumikuji.com/*（試験用の 127.0.0.1:8767 は削除すること）。
+- tools/test.js は 300 項目（合体の規則、差分送信、メール表示など）。
+
