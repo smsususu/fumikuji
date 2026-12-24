@@ -256,7 +256,7 @@ function saveState(){
     state.resume[cardOfWork(BY_ID.get(state.currentId))]={id:state.currentId,page:state.page,t:Date.now()};
     try{localStorage.setItem(RESUME_KEY,JSON.stringify(state.resume));}catch(e){}
   }
-  try{localStorage.setItem(STATE_KEY,JSON.stringify({currentId:state.currentId,page:state.page,bag:state.bag,shelf:state.shelf,readCount:state.readCount,history:state.history,reads:state.reads}));}catch(e){}
+  try{localStorage.setItem(STATE_KEY,JSON.stringify({currentId:state.currentId,page:state.page,bag:state.bag,works:WORKS.length,shelf:state.shelf,readCount:state.readCount,history:state.history,reads:state.reads}));}catch(e){}
   try{if(window.FumikujiSync)window.FumikujiSync.changed();}catch(e){} // ログイン中だけクラウドへ（2026-12-24）
 }
 function loadState(){
@@ -276,6 +276,7 @@ function loadState(){
     }
     // 足あとの記録を持っていない前の版から：履歴の時刻を使う
     if(!Array.isArray(saved.reads))state.reads=state.history.map((h)=>h.t).filter((t)=>t>0).sort((a,b)=>a-b);
+    if(saved.works!==WORKS.length)addNewWorksToBag(); // 作品数が変わった最初の1回だけ
   }catch(e){}
 }
 
@@ -306,8 +307,34 @@ function resumeFor(card){
 }
 function refillBag(excludeId){
   const ids=WORKS.filter(inGenre).map((w)=>w.id).filter((id)=>id!==excludeId);
+  state.bag=spreadAuthors(shuffle(ids));
+}
+function shuffle(ids){
   for(let i=ids.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]];}
-  state.bag=ids;
+  return ids;
+}
+// 同じ作者がなるべく続けて出ないように並べ替える（直前の3本と違う作者を先に出す。2026-12-25、作者20本の上限をなくしたため）
+// 袋は後ろから引く（pop）ので、出す順に並べてから逆にする
+function spreadAuthors(ids){
+  const rest=ids.slice(),out=[],recent=[];
+  while(rest.length){
+    let i=rest.findIndex((id)=>!recent.includes(BY_ID.get(id).author));
+    if(i<0)i=0;
+    const id=rest.splice(i,1)[0];
+    out.push(id);recent.push(BY_ID.get(id).author);
+    if(recent.length>3)recent.shift();
+  }
+  return out.reverse();
+}
+// 作品が増えたとき、引きかけの袋にも新しい作品を混ぜる（混ぜないと、袋が空になるまで出てこない）
+function addNewWorksToBag(){
+  if(!state.bag.length)return;
+  const seen=new Set(state.bag);
+  for(const h of state.history)seen.add(h.id);
+  for(const id of Object.keys(state.shelf))seen.add(id);
+  if(state.currentId)seen.add(state.currentId);
+  const fresh=WORKS.filter((w)=>inGenre(w)&&!seen.has(w.id)).map((w)=>w.id);
+  if(fresh.length)state.bag=spreadAuthors(shuffle(state.bag.concat(fresh)));
 }
 function drawNext(){
   if(!state.bag.length)refillBag(state.currentId);

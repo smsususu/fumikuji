@@ -271,7 +271,7 @@ check("縦書きの指定", /\.page-text \{[^}]*writing-mode: vertical-rl/.test(
 {
   const v = boot({ hitokuchi_cover_seen: "1" });
   const ws = v.ATOGAKI_WORKS.filter((x) => x.genre !== "詩"), strip = (t) => t.replace(/｜([^《]*)《[^》]*》/g, "$1");
-  check("読み仮名：小説・随筆344本そろう", ws.length === 344);
+  check("読み仮名：小説・随筆550本そろう", ws.length === 550);
   check("読み仮名：付いている作品がある", ws.filter((x) => /｜[^《]+《[^》]+》/.test(x.body)).length > 100);
   check("読み仮名：外すと記号が残らない", ws.every((x) => !/[｜《》]/.test(strip(x.body))));
   check("読み仮名：字数は読み仮名を除いた数", ws.every((x) => Math.abs(x.chars - strip(x.body).replace(/\s/g, "").length) <= 0), ws.filter((x) => x.chars !== strip(x.body).replace(/\s/g, "").length).map((x) => x.id).slice(0, 3));
@@ -289,7 +289,7 @@ check("縦書きの指定", /\.page-text \{[^}]*writing-mode: vertical-rl/.test(
   const gone = ["aozora-001554", "aozora-048265", "aozora-042357", "aozora-003707"]; // 懐古談09・私の生活・グッド・バイ作者の言葉・純粋な動機なら好い
   const v = boot({ hitokuchi_cover_seen: "1" });
   const ids = new Set(v.ATOGAKI_WORKS.map((x) => x.id));
-  check("外した作品はデータにない", gone.every((id) => !ids.has(id)) && ids.size === 344 + v.ATOGAKI_WORKS.filter((x) => x.genre === "詩").length);
+  check("外した作品はデータにない", gone.every((id) => !ids.has(id)) && ids.size === 550 + v.ATOGAKI_WORKS.filter((x) => x.genre === "詩").length);
   check("懐古談・作者の言葉が残っていない", !v.ATOGAKI_WORKS.some((x) => /幕末維新懐古談|作者の言葉|作者のことば|訳者のことば|改訳について|自作解説/.test(x.title)));
   check("迷いの作品は残す（手紙 二）", v.ATOGAKI_WORKS.some((x) => x.title === "手紙　二"));
   const keepId = v.ATOGAKI_WORKS[0].id, t = Date.now();
@@ -303,12 +303,10 @@ check("縦書きの指定", /\.page-text \{[^}]*writing-mode: vertical-rl/.test(
   go(u, "home-random");
   check("外した作品は次に出ない", visible(u).join() === "reader" && ids.has(u.__state.currentId), u.__state.currentId);
 }
-// 14 追加作品を取り込んだ（2026-12-16。Museの追加272本から89本、1作者20本まで・1200字まで）
+// 14 追加作品を取り込んだ（2026-12-16に89本、2026-12-25に作者20本の上限をなくして177本。1200字まで）
 {
   const v = boot({ hitokuchi_cover_seen: "1" }), ws = v.ATOGAKI_WORKS.filter((x) => x.genre !== "詩");
-  const cnt = {}; ws.forEach((x) => { cnt[x.author] = (cnt[x.author] || 0) + 1; });
-  check("追加：344本・idの重複なし", ws.length === 344 && new Set(ws.map((x) => x.id)).size === 344);
-  check("追加：1作者20本まで", Object.values(cnt).every((n) => n <= 20), Object.entries(cnt).filter(([, n]) => n > 20));
+  check("追加：550本・idの重複なし", ws.length === 550 && new Set(ws.map((x) => x.id)).size === 550);
   check("追加：字数は150〜1200字", ws.every((x) => x.chars >= 150 && x.chars <= 1200));
   check("追加：日記の断片（無題）・問いの見えない答えは入れない", !ws.some((x) => /^無題（[三四五十一]+）$/.test(x.title) || x.title === "心ひとつ"));
   check("追加：形がそろう", ws.every((x) => ["id","title","author","ai","chars","ndc","card","footer","body"].every((k) => k in x) && /底本/.test(x.footer)));
@@ -316,6 +314,18 @@ check("縦書きの指定", /\.page-text \{[^}]*writing-mode: vertical-rl/.test(
   v.__state.bag = [longest.id]; go(v, "home-random");
   let g = 0; while (!$(v, "reader").hidden && g++ < 300) tap(v);
   check("追加：いちばん長い作品も最後まで読めて題名が出る", $(v, "reader").hidden && $(v, "reveal-title").textContent === longest.title, [longest.title, longest.chars, g]);
+}
+// 14b 作者の上限をなくしたので、同じ作者が続かないようにする／引きかけの袋に新しい作品が混ざる（2026-12-25）
+{
+  const v = boot({ hitokuchi_cover_seen: "1" });
+  const author = (id) => v.ATOGAKI_WORKS.find((x) => x.id === id).author;
+  v.__state.bag = []; go(v, "home-random");
+  const order = v.__state.bag.slice().reverse().slice(0, 100);
+  check("袋：はじめの100本は、直前の3本と違う作者", order.every((id, i) => !order.slice(Math.max(0, i - 3), i).some((p) => author(p) === author(id))));
+  const novels = v.ATOGAKI_WORKS.filter((x) => x.genre === "小説").map((x) => x.id);
+  const st = JSON.stringify({ currentId: null, page: 0, bag: novels.slice(0, 5), readCount: 1, history: [{ id: novels[5], t: Date.now() }], shelf: {}, reads: [] });
+  const u = boot({ hitokuchi_cover_seen: "1", hitokuchi_genre: "小説", hitokuchi_state_v2: st });
+  check("袋：新しい作品が混ざり、読んだ作品は戻らない", u.__state.bag.length === novels.length - 1 && !u.__state.bag.includes(novels[5]), [u.__state.bag.length, novels.length]);
 }
 // 15 底本・出典の詳細は×で閉じる（2026-12-16）
 {

@@ -24,7 +24,7 @@
 /* 最初の描画で配色を当てる（ちらつき防止）。保存値：atogaki_theme（dark／light）。未設定はライト。公開前の一時的な hitokuchi_theme_v2 は読み取りだけ（dark→ダーク、light→ライト） */
 (function(){try{var t=localStorage.getItem("atogaki_theme"),v=localStorage.getItem("hitokuchi_theme_v2");if(t!=="dark"&&t!=="light")t=v==="dark"?"dark":"light";document.documentElement.dataset.theme=t;}catch(e){}})();
 </script>
-<link rel="stylesheet" href="style.css?v=20261225-2">
+<link rel="stylesheet" href="style.css?v=20261225-3">
 </head>
 <body>
 <div id="app">
@@ -94,7 +94,7 @@
       <p id="acct-state" class="acct-note" hidden></p>
       <button id="acct-logout" type="button" class="acct-btn" hidden>ログアウト</button>
       <button id="acct-delete" type="button" class="acct-btn acct-danger" hidden>退会（クラウドのデータを削除）</button>
-      <a class="acct-link" href="privacy.html?v=20261225-2">プライバシーポリシー</a>
+      <a class="acct-link" href="privacy.html?v=20261225-3">プライバシーポリシー</a>
     </div>
     <button id="settings-back" type="button" class="text-button">ホームに戻る</button>
   </section>
@@ -194,8 +194,8 @@
 
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-<script src="data.js?v=20261225-2"></script>
-<script src="sync.js?v=20261225-2"></script>
-<script src="app.js?v=20261225-2"></script>
+<script src="data.js?v=20261225-3"></script>
+<script src="sync.js?v=20261225-3"></script>
+<script src="app.js?v=20261225-3"></script>
 </body>
 </html>
