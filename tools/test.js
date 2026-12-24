@@ -21,6 +21,8 @@ const visible = (w) => ["home","titlepage","stats","settings","library","reader"
 // 紙片を押すと題名の画面が挟まる（2026-12-21）。本文を開くところまで進める
 const go = (w, id) => { $(w, id).click(); if (!$(w, "titlepage").hidden) $(w, "titlepage-open").click(); };
 let ok = 0, fail = 0;
+const VER = (/data\.js\?v=([0-9-]+)/.exec(read("index.html")) || [])[1]; // 版は index.html の1箇所から読む
+const cssBlock = (css, sel) => { const m = new RegExp("(?:^|\\n)" + sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + " \\{([^}]*)\\}").exec(css); return m ? m[1] : null; };
 const check = (n, c, i) => { if (c) ok++; else { fail++; console.log("FAIL", n, i === undefined ? "" : JSON.stringify(i)); } };
 // メニューから棚を開いて件数を数える（ホームに戻る）
 const shelfCount = (w, kind) => { $(w, "menu-button").click(); $(w, kind === "liked" ? "sheet-liked" : "sheet-history").click(); const n = w.document.querySelectorAll("#library-list .library-item, #library-list .spine").length; $(w, "library-back").click(); return n; };
@@ -165,7 +167,7 @@ check("もう一度で外れる", w.__state.shelf[cid].likes === 0 && like.getAt
 like.click();
 const kinds = sent.filter((b) => b.kind === "log").map((b) => b.event.type + (b.event.n ? ":" + b.event.n : ""));
 check("likeは1回だけ送る", kinds.filter((k) => k.startsWith("like")).join() === "like:1" && kinds.includes("unlike") && kinds.includes("relike"), kinds);
-// ---- 開示画面を本の奥付のように静かに（2026-12-21、版 20261224-1）----
+// ---- 開示画面を本の奥付のように静かに（2026-12-21）----
 {
   const css = read("style.css"), rv = $(wReveal, "reveal");
   check("奥付：「気に入ったら」の文言が無い", !rv.textContent.includes("気に入ったら") && !read("index.html").includes("気に入ったら") && !read("app.js").includes("気に入ったら"));
@@ -182,8 +184,11 @@ check("likeは1回だけ送る", kinds.filter((k) => k.startsWith("like")).join(
   check("奥付：スクロールなし（overflow hidden）・影なし", /#reveal \{[^}]*overflow: hidden/.test(css) && !/#reveal[^{]*\{[^}]*box-shadow/.test(css) && !/\.rv-[a-z]+ \{[^}]*box-shadow/.test(css));
   check("奥付：フェード0.4秒・reduced-motion で省略", /\.rv-below \{[^}]*rv-fade 0\.4s/.test(css) && /prefers-reduced-motion: reduce\) \{ \.reveal-title, \.rv-below, \.rv-count \{ animation: none/.test(css));
   check("奥付：題名の位置は画面の約4割（行 3.8fr:auto:6.2fr）", /#reveal \{[^}]*grid-template-rows: minmax\(0, 3\.8fr\) auto minmax\(0, 6\.2fr\)/.test(css) && /\.reveal-title \{[^}]*grid-row: 2/.test(css));
+  check("奥付：CSSの主要ブロックが実在する（空振り防止）", ["#reveal", ".reveal-title", ".rv-next", ".rv-act", ".rv-home", ".reveal-footer"].every((s) => cssBlock(css, s) !== null), ["#reveal", ".reveal-title", ".rv-next", ".rv-act", ".rv-home", ".reveal-footer"].filter((s) => cssBlock(css, s) === null));
+  check("奥付：ホームに戻るボタン（通常は表示・44px以上の押す範囲）", !!$(wReveal, "reveal-home") && $(wReveal, "reveal-home").textContent === "ホームに戻る" && !$(wReveal, "reveal-home").hidden && /\.rv-act \{[^}]*min-height: 44px/.test(css));
+  check("奥付：ホームに戻るを押すとホームへ", (() => { const h = boot({ hitokuchi_cover_seen: "1" }); go(h, "home-random"); let g = 0; while (!$(h, "reader").hidden && g++ < 500) tap(h); if (visible(h).join() !== "reveal") return false; $(h, "reveal-home").click(); return visible(h).join() === "home"; })());
   check("奥付：底本・出典は13px以上", /\.reveal-footer \{[^}]*font-size: 13px/.test(css));
-  check("奥付：題名・作者名は縦書きにしない", !/writing-mode/.test(css.slice(css.indexOf("開示画面（2026-12-21、版 20261224-1）"))));
+  check("奥付：題名・作者名は縦書きにしない", css.indexOf("/* 開示画面（2026-12-21") > 0 && !/writing-mode/.test(css.slice(css.indexOf("/* 開示画面（2026-12-21"))));
 }
 const clickAt = (x) => $(w, "reveal").dispatchEvent(new w.MouseEvent("click", { bubbles: true, clientX: x }));
 w.HTMLElement.prototype.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 800, right: 400, bottom: 800 });
@@ -621,7 +626,7 @@ check("感想を送らない", !sent.some((b) => b.kind === "comment"));
   const ttl = (idx.match(/<title>([^<]*)<\/title>/) || [])[1] || "";
   check("title：新文言（30字以内・題名は伏せるとは書かない）", ttl === "ふみくじ文庫｜本選びに疲れたら、1本だけ引く短い名作" && [...ttl].length <= 30 && !/題名も|タイトルも/.test(ttl), ttl);
   check("og:title は title と別の指定文言", idx.includes('<meta property="og:title" content="ふみくじ文庫｜誰が書いたか分からない、短い名作">') && !/タイトルも作者も/.test(idx));
-  check("版：index.html の ?v は 20261224-1 にそろう", (idx.match(/\?v=([0-9-]+)/g) || []).every((x) => x === "?v=20261224-1") && (idx.match(/\?v=/g) || []).length === 3);
+  check("版：index.html の ?v は VER にそろう", (idx.match(/\?v=([0-9-]+)/g) || []).every((x) => x === "?v=" + VER) && (idx.match(/\?v=/g) || []).length === 3);
 
   // 初回の説明：初回だけ。紙片を一度タップしたら以後は出さない。読みかけのある端末には出さない（続きからと重ならない）
   const f1 = boot();

@@ -49,7 +49,7 @@ const state = {
 const el = {};
 ["progress","menu-button","home","home-hint","home-intro","titlepage","titlepage-back","titlepage-title","titlepage-open","home-resume","reader-back","home-random","home-essay","home-poem","stats","stats-total","stats-week","stats-streak","stats-back",
  "library","library-heading","library-list","library-prev","library-page-info","library-next","library-back","reader","reader-head","page-text","page-indicator",
- "reveal","reveal-count","reveal-title","reveal-author","reveal-ai-label","reveal-footer","reveal-like","reveal-like-label","reveal-share","reveal-next","toast",
+ "reveal","reveal-count","reveal-title","reveal-author","reveal-ai-label","reveal-footer","reveal-like","reveal-like-label","reveal-share","reveal-next","reveal-home","toast",
  "sheet-backdrop","sheet-search","search-input","sheet-home","sheet-liked","sheet-history","sheet-stats","sheet-settings","settings","settings-back","sheet-close"].forEach((id)=>{el[id]=document.getElementById(id);});
 
 // ---- ページ分割（既存ロジック再利用） ----
@@ -451,6 +451,7 @@ function showReveal(){
   el["reveal-footer"].dataset.full=work.footer||"";
   el["reveal-footer"].hidden=!footer;
   el["reveal-next"].textContent=(state.mode==="reread"||state.mode==="search")?"ホームに戻る":"次の作品へ";
+  el["reveal-home"].hidden=(state.mode==="reread"||state.mode==="search");
   resetRevealCounts(work.id);
   renderRevealActions();
   fetchCounts(work.id);
@@ -777,6 +778,7 @@ document.addEventListener("keydown",(e)=>{
   if(e.key==="ArrowRight"||e.key==="PageUp"){e.preventDefault();backToText();}
 });
 el["reveal-next"].addEventListener("click",goNext);
+el["reveal-home"].addEventListener("click",showHome);
 // ホーム：紙片をタップ（指を離した時に確定）→ そのジャンルを「読む」と同じ処理で開く（2026-12-20）
 // 押している間は少し持ち上げる（CSS）。指が紙片の外へずれたら元に戻し、離しても開かない
 document.querySelectorAll(".slip").forEach((b)=>{
