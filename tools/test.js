@@ -165,7 +165,7 @@ check("もう一度で外れる", w.__state.shelf[cid].likes === 0 && like.getAt
 like.click();
 const kinds = sent.filter((b) => b.kind === "log").map((b) => b.event.type + (b.event.n ? ":" + b.event.n : ""));
 check("likeは1回だけ送る", kinds.filter((k) => k.startsWith("like")).join() === "like:1" && kinds.includes("unlike") && kinds.includes("relike"), kinds);
-// ---- 開示画面を本の奥付のように静かに（2026-12-21、版 20261221-6）----
+// ---- 開示画面を本の奥付のように静かに（2026-12-21、版 20261224-1）----
 {
   const css = read("style.css"), rv = $(wReveal, "reveal");
   check("奥付：「気に入ったら」の文言が無い", !rv.textContent.includes("気に入ったら") && !read("index.html").includes("気に入ったら") && !read("app.js").includes("気に入ったら"));
@@ -183,7 +183,7 @@ check("likeは1回だけ送る", kinds.filter((k) => k.startsWith("like")).join(
   check("奥付：フェード0.4秒・reduced-motion で省略", /\.rv-below \{[^}]*rv-fade 0\.4s/.test(css) && /prefers-reduced-motion: reduce\) \{ \.reveal-title, \.rv-below, \.rv-count \{ animation: none/.test(css));
   check("奥付：題名の位置は画面の約4割（行 3.8fr:auto:6.2fr）", /#reveal \{[^}]*grid-template-rows: minmax\(0, 3\.8fr\) auto minmax\(0, 6\.2fr\)/.test(css) && /\.reveal-title \{[^}]*grid-row: 2/.test(css));
   check("奥付：底本・出典は13px以上", /\.reveal-footer \{[^}]*font-size: 13px/.test(css));
-  check("奥付：題名・作者名は縦書きにしない", !/writing-mode/.test(css.slice(css.indexOf("開示画面（2026-12-21、版 20261221-6）"))));
+  check("奥付：題名・作者名は縦書きにしない", !/writing-mode/.test(css.slice(css.indexOf("開示画面（2026-12-21、版 20261224-1）"))));
 }
 const clickAt = (x) => $(w, "reveal").dispatchEvent(new w.MouseEvent("click", { bubbles: true, clientX: x }));
 w.HTMLElement.prototype.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 800, right: 400, bottom: 800 });
@@ -235,7 +235,7 @@ check("縦書きの指定", /\.page-text \{[^}]*writing-mode: vertical-rl/.test(
 {
   const v = boot({ hitokuchi_cover_seen: "1" });
   const ws = v.ATOGAKI_WORKS.filter((x) => x.genre !== "詩"), strip = (t) => t.replace(/｜([^《]*)《[^》]*》/g, "$1");
-  check("読み仮名：小説・随筆343本そろう", ws.length === 343);
+  check("読み仮名：小説・随筆344本そろう", ws.length === 344);
   check("読み仮名：付いている作品がある", ws.filter((x) => /｜[^《]+《[^》]+》/.test(x.body)).length > 100);
   check("読み仮名：外すと記号が残らない", ws.every((x) => !/[｜《》]/.test(strip(x.body))));
   check("読み仮名：字数は読み仮名を除いた数", ws.every((x) => Math.abs(x.chars - strip(x.body).replace(/\s/g, "").length) <= 0), ws.filter((x) => x.chars !== strip(x.body).replace(/\s/g, "").length).map((x) => x.id).slice(0, 3));
@@ -253,7 +253,7 @@ check("縦書きの指定", /\.page-text \{[^}]*writing-mode: vertical-rl/.test(
   const gone = ["aozora-001554", "aozora-048265", "aozora-042357", "aozora-003707"]; // 懐古談09・私の生活・グッド・バイ作者の言葉・純粋な動機なら好い
   const v = boot({ hitokuchi_cover_seen: "1" });
   const ids = new Set(v.ATOGAKI_WORKS.map((x) => x.id));
-  check("外した作品はデータにない", gone.every((id) => !ids.has(id)) && ids.size === 343 + v.ATOGAKI_WORKS.filter((x) => x.genre === "詩").length);
+  check("外した作品はデータにない", gone.every((id) => !ids.has(id)) && ids.size === 344 + v.ATOGAKI_WORKS.filter((x) => x.genre === "詩").length);
   check("懐古談・作者の言葉が残っていない", !v.ATOGAKI_WORKS.some((x) => /幕末維新懐古談|作者の言葉|作者のことば|訳者のことば|改訳について|自作解説/.test(x.title)));
   check("迷いの作品は残す（手紙 二）", v.ATOGAKI_WORKS.some((x) => x.title === "手紙　二"));
   const keepId = v.ATOGAKI_WORKS[0].id, t = Date.now();
@@ -271,7 +271,7 @@ check("縦書きの指定", /\.page-text \{[^}]*writing-mode: vertical-rl/.test(
 {
   const v = boot({ hitokuchi_cover_seen: "1" }), ws = v.ATOGAKI_WORKS.filter((x) => x.genre !== "詩");
   const cnt = {}; ws.forEach((x) => { cnt[x.author] = (cnt[x.author] || 0) + 1; });
-  check("追加：343本・idの重複なし", ws.length === 343 && new Set(ws.map((x) => x.id)).size === 343);
+  check("追加：344本・idの重複なし", ws.length === 344 && new Set(ws.map((x) => x.id)).size === 344);
   check("追加：1作者20本まで", Object.values(cnt).every((n) => n <= 20), Object.entries(cnt).filter(([, n]) => n > 20));
   check("追加：字数は150〜1200字", ws.every((x) => x.chars >= 150 && x.chars <= 1200));
   check("追加：日記の断片（無題）・問いの見えない答えは入れない", !ws.some((x) => /^無題（[三四五十一]+）$/.test(x.title) || x.title === "心ひとつ"));
@@ -621,7 +621,7 @@ check("感想を送らない", !sent.some((b) => b.kind === "comment"));
   const ttl = (idx.match(/<title>([^<]*)<\/title>/) || [])[1] || "";
   check("title：新文言（30字以内・題名は伏せるとは書かない）", ttl === "ふみくじ文庫｜本選びに疲れたら、1本だけ引く短い名作" && [...ttl].length <= 30 && !/題名も|タイトルも/.test(ttl), ttl);
   check("og:title は title と別の指定文言", idx.includes('<meta property="og:title" content="ふみくじ文庫｜誰が書いたか分からない、短い名作">') && !/タイトルも作者も/.test(idx));
-  check("版：index.html の ?v は 20261221-6 にそろう", (idx.match(/\?v=([0-9-]+)/g) || []).every((x) => x === "?v=20261221-6") && (idx.match(/\?v=/g) || []).length === 3);
+  check("版：index.html の ?v は 20261224-1 にそろう", (idx.match(/\?v=([0-9-]+)/g) || []).every((x) => x === "?v=20261224-1") && (idx.match(/\?v=/g) || []).length === 3);
 
   // 初回の説明：初回だけ。紙片を一度タップしたら以後は出さない。読みかけのある端末には出さない（続きからと重ならない）
   const f1 = boot();
