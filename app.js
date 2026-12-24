@@ -960,8 +960,8 @@ logEvent("open",{date:localDate(Date.now()),group:GROUP});
     if(!box)return;
     box.hidden=!i.enabled;
     const out=i.status==="out"||i.status==="off";
-    $a("acct-login").hidden=!out;
-    $a("acct-note").hidden=!out;
+    $a("acct-title").hidden=out;
+    box.classList.toggle("acct-out",out);
     $a("acct-state").hidden=out;
     $a("acct-logout").hidden=out;
     $a("acct-delete").hidden=out;
@@ -970,8 +970,19 @@ logEvent("open",{date:localDate(Date.now()),group:GROUP});
       $a("acct-state").textContent="ログイン中："+i.email+"　"+t;
     }
     const ln=$a("library-login-note");if(ln)ln.hidden=!(i.enabled&&out);
+    // メニューの一番上：未ログインは「ログイン」、ログイン中はアカウント表示（押すと設定のアカウント欄へ）
+    const sl=$a("sheet-login");
+    if(sl){
+      sl.hidden=!i.enabled;
+      $a("sheet-login-label").textContent=out?"Googleでログイン":"ログイン中："+i.email;
+      $a("sheet-login-sub").textContent=out?"":({syncing:"同期中…",ok:"同期しました",error:"同期できていません"}[i.status]||"");
+    }
   }
-  $a("acct-login").addEventListener("click",()=>S.login());
+  const sl=$a("sheet-login");
+  if(sl)sl.addEventListener("click",()=>{
+    if(S.info().status==="out"||S.info().status==="off"){closeMenu();S.login();}
+    else el["sheet-settings"].click();
+  });
   $a("acct-logout").addEventListener("click",()=>S.logout());
   let armed=0;
   $a("acct-delete").addEventListener("click",(e)=>{
@@ -981,7 +992,7 @@ logEvent("open",{date:localDate(Date.now()),group:GROUP});
     S.deleteAccount().then((ok)=>{if(ok)showToast("退会しました（この端末の記録は残っています）");});
   });
   const ln=$a("library-login-note");
-  if(ln)ln.addEventListener("click",()=>showScreen("settings"));
+  if(ln)ln.addEventListener("click",()=>S.login());
   render();
 })();
 showHome();

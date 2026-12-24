@@ -35,10 +35,15 @@ async function toReveal(f,search){
     // ホーム・設定
     let f=await open(W,H),d=f.contentDocument,$=(id)=>d.getElementById(id);
     check("ホーム：スクロールなしで収まる"+tag,$("home").scrollHeight<=$("home").clientHeight+1,[$("home").scrollHeight,$("home").clientHeight]);
-    $("menu-button").click();$("sheet-settings").click();await wait(400);
+    $("menu-button").click();await wait(500);
+    const sh0=rect(d,"sheet"),lg=rect(d,"sheet-login"),se=rect(d,"sheet-search"),cl=rect(d,"sheet-close");
+    check("メニュー：検索欄の一つ下にログイン（ホームより上）"+tag,!$("sheet-login").hidden&&lg.top>=se.bottom-0.5&&lg.bottom<=rect(d,"sheet-home").top+0.5,{lg:[lg.top,lg.bottom],se:se.bottom});
+    check("メニュー：画面内に収まる（上端が0以上・下端が画面内）"+tag,sh0.top>=0&&sh0.bottom<=H+0.5&&cl.bottom<=H+0.5,{top:sh0.top,bottom:sh0.bottom,close:cl.bottom});
+    check("メニュー：ログインは高さ44px以上・Gマークあり"+tag,lg.h>=44&&!!d.querySelector("#sheet-login .gmark"),lg.h);
+    $("sheet-settings").click();await wait(400);
     check("設定：アカウント欄を含めて収まる"+tag,$("settings").scrollHeight<=$("settings").clientHeight+1,[$("settings").scrollHeight,$("settings").clientHeight]);
     const sb=rect(d,"settings-back");check("設定：ホームに戻るが画面内"+tag,sb.bottom<=H,sb);
-    if(!$("acct").hidden){["acct-login"].forEach((id)=>{const r=rect(d,id);check("設定："+id+" は高さ44px以上"+tag,r.h>=44,r.h);});}
+    check("設定：ログインボタンは置かない（メニューだけ）"+tag,!$("acct-login")&&!!$("sheet-login"));
     f.remove();
     // 感想画面（通常）
     f=await open(W,H);d=await toReveal(f,false);$=(id)=>d.getElementById(id);

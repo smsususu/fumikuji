@@ -39,7 +39,7 @@ check("ホーム：題字は上部（h1・横書き）", $(w, "home").querySelec
 check("ホーム：初回は続きからなし・ヒントあり", $(w, "home-resume").hidden && !$(w, "home-hint").hidden && $(w, "home-hint").querySelector(".home-hint-line").textContent === "小説・随筆・詩から、1枚選んでタップ" && !$(w, "home-intro").hidden && $(w, "home-intro").innerHTML === "選ばなくていい、<br>誰が書いたか分からない短い名作が届きます。<br>作者は、読み終えたときに明かされます。");
 check("ホームに棚のボタンなし", !$(w, "home-liked") && !$(w, "home-history") && !$(w, "home-stats"));
 check("今日のひとことなし", !$(w, "home-quote") && !$(w, "home").textContent.includes("今日のひとこと"));
-check("メニューの一番上が検索欄", $(w, "sheet-grabber").nextElementSibling === $(w, "sheet-search") && $(w, "search-input").placeholder.includes("作者"));
+check("メニューの一番上が検索欄（その一つ下にログイン。キー未設定・未読み込みでは隠れる）", $(w, "sheet-grabber").nextElementSibling === $(w, "sheet-search") && $(w, "sheet-search").nextElementSibling === $(w, "sheet-login") && $(w, "sheet-login").hidden && $(w, "search-input").placeholder.includes("作者"));
 check("メニューに棚と足あと", !!$(w, "sheet-liked") && !!$(w, "sheet-history") && !!$(w, "sheet-stats"));
 check("メニューに表紙なし", !$(w, "sheet-cover"));
 go(w, "home-random");
