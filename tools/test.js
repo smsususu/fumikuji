@@ -657,7 +657,7 @@ check("感想を送らない", !sent.some((b) => b.kind === "comment"));
   const ttl = (idx.match(/<title>([^<]*)<\/title>/) || [])[1] || "";
   check("title：新文言（30字以内・題名は伏せるとは書かない）", ttl === "ふみくじ文庫｜本選びに疲れたら、1本だけ引く短い名作" && [...ttl].length <= 30 && !/題名も|タイトルも/.test(ttl), ttl);
   check("og:title は title と別の指定文言", idx.includes('<meta property="og:title" content="ふみくじ文庫｜誰が書いたか分からない、短い名作">') && !/タイトルも作者も/.test(idx));
-  check("版：index.html の ?v は VER にそろう", (idx.match(/\?v=([0-9-]+)/g) || []).every((x) => x === "?v=" + VER) && (idx.match(/\?v=/g) || []).length === 4);
+  check("版：index.html の ?v は VER にそろう", (idx.match(/\?v=([0-9-]+)/g) || []).every((x) => x === "?v=" + VER) && (idx.match(/\?v=/g) || []).length === 5);
 
   // 初回の説明：初回だけ。紙片を一度タップしたら以後は出さない。読みかけのある端末には出さない（続きからと重ならない）
   const f1 = boot();
