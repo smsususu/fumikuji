@@ -271,7 +271,7 @@ check("縦書きの指定", /\.page-text \{[^}]*writing-mode: vertical-rl/.test(
 {
   const v = boot({ hitokuchi_cover_seen: "1" });
   const ws = v.ATOGAKI_WORKS.filter((x) => x.genre !== "詩"), strip = (t) => t.replace(/｜([^《]*)《[^》]*》/g, "$1");
-  check("読み仮名：小説・随筆550本そろう", ws.length === 550);
+  check("読み仮名：小説・随筆784本そろう", ws.length === 784);
   check("読み仮名：付いている作品がある", ws.filter((x) => /｜[^《]+《[^》]+》/.test(x.body)).length > 100);
   check("読み仮名：外すと記号が残らない", ws.every((x) => !/[｜《》]/.test(strip(x.body))));
   check("読み仮名：字数は読み仮名を除いた数", ws.every((x) => Math.abs(x.chars - strip(x.body).replace(/\s/g, "").length) <= 0), ws.filter((x) => x.chars !== strip(x.body).replace(/\s/g, "").length).map((x) => x.id).slice(0, 3));
@@ -289,7 +289,7 @@ check("縦書きの指定", /\.page-text \{[^}]*writing-mode: vertical-rl/.test(
   const gone = ["aozora-001554", "aozora-048265", "aozora-042357", "aozora-003707"]; // 懐古談09・私の生活・グッド・バイ作者の言葉・純粋な動機なら好い
   const v = boot({ hitokuchi_cover_seen: "1" });
   const ids = new Set(v.ATOGAKI_WORKS.map((x) => x.id));
-  check("外した作品はデータにない", gone.every((id) => !ids.has(id)) && ids.size === 550 + v.ATOGAKI_WORKS.filter((x) => x.genre === "詩").length);
+  check("外した作品はデータにない", gone.every((id) => !ids.has(id)) && ids.size === 784 + v.ATOGAKI_WORKS.filter((x) => x.genre === "詩").length);
   check("懐古談・作者の言葉が残っていない", !v.ATOGAKI_WORKS.some((x) => /幕末維新懐古談|作者の言葉|作者のことば|訳者のことば|改訳について|自作解説/.test(x.title)));
   check("迷いの作品は残す（手紙 二）", v.ATOGAKI_WORKS.some((x) => x.title === "手紙　二"));
   const keepId = v.ATOGAKI_WORKS[0].id, t = Date.now();
@@ -303,10 +303,10 @@ check("縦書きの指定", /\.page-text \{[^}]*writing-mode: vertical-rl/.test(
   go(u, "home-random");
   check("外した作品は次に出ない", visible(u).join() === "reader" && ids.has(u.__state.currentId), u.__state.currentId);
 }
-// 14 追加作品を取り込んだ（2026-12-16に89本、2026-12-25に作者20本の上限をなくして177本。1200字まで）
+// 14 追加作品を取り込んだ（2026-12-16に89本、2026-12-25に作者の上限をなくして追加。1200字まで）
 {
   const v = boot({ hitokuchi_cover_seen: "1" }), ws = v.ATOGAKI_WORKS.filter((x) => x.genre !== "詩");
-  check("追加：550本・idの重複なし", ws.length === 550 && new Set(ws.map((x) => x.id)).size === 550);
+  check("追加：784本・idの重複なし", ws.length === 784 && new Set(ws.map((x) => x.id)).size === 784);
   check("追加：字数は150〜1200字", ws.every((x) => x.chars >= 150 && x.chars <= 1200));
   check("追加：日記の断片（無題）・問いの見えない答えは入れない", !ws.some((x) => /^無題（[三四五十一]+）$/.test(x.title) || x.title === "心ひとつ"));
   check("追加：形がそろう", ws.every((x) => ["id","title","author","ai","chars","ndc","card","footer","body"].every((k) => k in x) && /底本/.test(x.footer)));
@@ -439,7 +439,7 @@ check("感想を送らない", !sent.some((b) => b.kind === "comment"));
   const v = boot({ hitokuchi_cover_seen: "1" }), ws = v.ATOGAKI_WORKS, po = ws.filter((x) => x.genre === "詩");
   check("ジャンル：全作品に genre がある", ws.every((x) => ["小説", "随筆", "詩"].includes(x.genre)));
   const pc = {}; po.forEach((x) => { pc[x.author] = (pc[x.author] || 0) + 1; });
-  check("詩：1作者10本まで・idの重複なし", Object.values(pc).every((n) => n <= 10) && new Set(ws.map((x) => x.id)).size === ws.length, pc);
+  check("詩：idの重複なし", new Set(ws.map((x) => x.id)).size === ws.length, pc);
   check("詩：25〜330字・題名と本文あり", po.length > 0 && po.every((x) => x.chars >= 23 && x.chars <= 330 && x.title && x.body));
   check("ホーム：カルーセル（カード・トラック・点）は撤去済み", !v.document.querySelector(".cover-card, #cover-track, .cover-dot, .home-spine, .cover-start, #cover-stage"));
   check("ジャンル：メニューに選択がない", v.document.querySelectorAll('input[name="genre"]').length === 0);
@@ -613,7 +613,7 @@ check("感想を送らない", !sent.some((b) => b.kind === "comment"));
   check("読書履歴にはこのボタンを置かない", !v.document.querySelector("#library-list .shelf-save") && !!v.document.getElementById("shelf-cover-save") && !v.document.querySelector("#library-list .spine"));
   // ルビ
   const po = v.ATOGAKI_WORKS.filter((x) => x.genre === "詩"), withR = po.filter((x) => /｜[^《]*《[^》]*》/.test(x.body));
-  check("詩：ルビが data にある（59本・272か所）", withR.length === 59 && withR.reduce((n, x) => n + (x.body.match(/《/g) || []).length, 0) === 272, withR.length);
+  check("詩：ルビが data にある（224本・1162か所）", withR.length === 224 && withR.reduce((n, x) => n + (x.body.match(/《/g) || []).length, 0) === 1162, withR.length);
   const pw = withR[0]; v.__split; const pg = v.__split(pw.body, true).join("\n");
   v.__render;
   const tmp = v.document.createElement("div"); v.document.body.appendChild(tmp);
