@@ -90,6 +90,21 @@ function fillText(node,str){
   }
   if(i<str.length)node.appendChild(document.createTextNode(str.slice(i)));
 }
+// 最後のページは、画面と同じ「—了—」の印を付けて測る（本文だけで測ると印が画面の外に出る）
+function fitsWithMark(probe,text,limit){
+  fillText(probe,text);
+  const m=document.createElement("span");m.className="end-mark";m.textContent="—了—";probe.appendChild(m);
+  return probe.offsetWidth<=limit;
+}
+// 1文（詩は1行）だけで印が入らないとき、読点や改行の後ろで2つに分ける（読み仮名の付いた語は割らない）
+function splitForMark(text){
+  const atoms=text.match(/｜[^《]*《[^》]*》|[\s\S]/g)||[];
+  if(atoms.length<2)return null;
+  let cut=0;
+  for(let i=atoms.length-1;i>=Math.ceil(atoms.length/2);i--){if(/[、。！？\n　]/.test(atoms[i-1])){cut=i;break;}}
+  if(!cut)cut=atoms.length-Math.max(1,Math.floor(atoms.length/4));
+  return [atoms.slice(0,cut).join(""),atoms.slice(cut).join("")];
+}
 // 詩：縦書きなので1行＝1列。行（改行）単位で詰め、あふれたら直前の連の切れ目（空行）で区切る。行頭の字下げは保持
 function splitPoem(body){
   const probe=getProbe(), limit=textLimit();
@@ -97,7 +112,6 @@ function splitPoem(body){
   const fits=(t)=>{fillText(probe,trim(t));return probe.offsetWidth<=limit;};
   const hasLayout=limit>0&&probe.offsetHeight>0;
   if(!hasLayout)return [trim(body)];
-  const END="\n\n—了—";
   const pages=[];let cur=[];
   for(const line of body.split("\n")){
     if(cur.length&&!fits(cur.concat(line).join("\n"))){
@@ -109,13 +123,20 @@ function splitPoem(body){
     if(!(cur.length===0&&line.trim()===""))cur.push(line);
   }
   if(cur.length)pages.push(cur);
-  // 最後のページには「—了—」が入るので、入らなければ最後の連（なければ最後の1行）を次のページへ
+  // 最後のページには「—了—」が入るので、入らなければ最後の連（なければ最後の1行、1行だけなら行の後半）を次のページへ
   let last=pages[pages.length-1];
-  while(last.length>1&&!fits(last.join("\n")+END)){
-    let cut=-1;for(let i=last.length-1;i>0;i--){if(last[i].trim()===""){cut=i;break;}}
-    if(cut<=0)cut=last.length-1;
-    pages[pages.length-1]=last.slice(0,cut);
-    const rest=last.slice(cut).filter((l,i)=>i>0||l.trim()!=="");
+  while(last&&!fitsWithMark(probe,trim(last.join("\n")),limit)){
+    let rest;
+    if(last.length>1){
+      let cut=-1;for(let i=last.length-1;i>0;i--){if(last[i].trim()===""){cut=i;break;}}
+      if(cut<=0)cut=last.length-1;
+      pages[pages.length-1]=last.slice(0,cut);
+      rest=last.slice(cut).filter((l,i)=>i>0||l.trim()!=="");
+    }else{
+      const two=splitForMark(last[0]);
+      if(!two)break;
+      pages[pages.length-1]=[two[0]];rest=[two[1]];
+    }
     if(!rest.length)break;
     pages.push(rest);last=rest;
   }
@@ -148,13 +169,26 @@ function splitIntoPages(body,isPoem){
   }
   if(current.length)pages.push(current);
   if(hasLayout){
-    // 最後のページには「—了—」が入るので、その分の余白を見る
-    const END="\n\n—了—";
-    const last=pages[pages.length-1];
-    if(last.length>1&&!fits(last.join("")+END))pages.push([last.pop()]);
+    // 最後のページには「—了—」が入るので、入らなければ後ろの文を次のページへ
+    let last=pages[pages.length-1];
+    while(!fitsWithMark(probe,trim(last.join("")),limit)){
+      if(last.length>1)pages.push([last.pop()]);
+      else{
+        const two=splitForMark(last[0]);
+        if(!two)break;
+        pages[pages.length-1]=[two[0]];pages.push([two[1]]);
+      }
+      last=pages[pages.length-1];
+    }
+    // 最後のページが一言だけにならないよう、入るなら前のページの終わりの文も一緒に送る
+    while(pages.length>1&&last.join("").trim().length<20){
+      const prev=pages[pages.length-2];
+      if(prev.length<2||!fitsWithMark(probe,trim(prev[prev.length-1]+last.join("")),limit))break;
+      last.unshift(prev.pop());
+    }
     if(pages.length>1){
       const tail=pages[pages.length-1].join(""),prev=pages[pages.length-2].join("");
-      if(tail.length<60&&fits(prev+tail+END))pages[pages.length-2].push(...pages.pop());
+      if(tail.length<60&&fitsWithMark(probe,trim(prev+tail),limit))pages[pages.length-2].push(...pages.pop());
     }
   }else if(pages.length>1&&pages[pages.length-1].join("").length<60&&fits(pages[pages.length-2].join("")+pages[pages.length-1].join(""))){
     pages[pages.length-2].push(...pages.pop());
