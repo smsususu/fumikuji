@@ -752,6 +752,45 @@ check("感想を送らない", !sent.some((b) => b.kind === "comment"));
   go(dv, "home-random"); gg = 0; while (!$(dv, "reader").hidden && gg++ < 500) tap(dv);
   check("開発用：題名の画面・本文・開示のどれも送信0件", dv.sent.length === 0 && visible(dv).join() === "reveal");
 }
+// 詩のはみ出し修正・作者の偏り改善の回帰テスト（2026-12-26）
+{
+  const pm = boot({ hitokuchi_cover_seen: "1" }, (ws) => {
+    ws[0].body = "あ".repeat(120) + "\n短い行\n\n" + Array.from({ length: 12 }, (_, i) => "い".repeat(25) + i).join("\n");
+    ws[0].genre = "詩";
+  });
+  const colChars = 30, colW = 36;
+  const plain = (t) => t.replace(/｜([^《]*)《[^》]*》/g, "$1");
+  const width = (t) => t.split("\n").length * colW;
+  Object.defineProperty(pm.HTMLElement.prototype, "offsetHeight", { configurable: true, get() { return 600; } });
+  Object.defineProperty(pm.HTMLElement.prototype, "offsetWidth", {
+    configurable: true,
+    get() {
+      const lines = plain(this.textContent).split("\n");
+      let cols = 0;
+      for (const l of lines) cols += Math.max(1, Math.ceil(l.length / colChars));
+      return cols * colW;
+    },
+  });
+  Object.defineProperty(pm.document.getElementById("app"), "clientWidth", { configurable: true, get() { return 400; } });
+  Object.defineProperty(pm.document.getElementById("app"), "clientHeight", { configurable: true, get() { return 800; } });
+  const limit = 400 - 64;
+  const body = pm.ATOGAKI_WORKS[0].body;
+  const pages = pm.__split(body, true);
+  const measuredCols = (t) => {
+    let cols = 0;
+    for (const l of plain(t).split("\n")) cols += Math.max(1, Math.ceil(l.length / colChars));
+    return cols * colW;
+  };
+  check("詩：長い1行・長い連でも全ページ幅に収まり本文が欠けない", pages.every((p) => measuredCols(p) <= limit) && pages.join("").replace(/\s+/g, "") === body.replace(/\s+/g, ""), [pages.map(measuredCols), limit]);
+
+  const eb = boot({ hitokuchi_cover_seen: "1", hitokuchi_genre: "随筆" });
+  const essayAuthors = new Set(eb.ATOGAKI_WORKS.filter((x) => x.genre === "随筆").map((x) => x.author));
+  eb.__state.bag = [];
+  go(eb, "home-essay");
+  const drawn = [eb.__state.currentId].concat(eb.__state.bag.slice().reverse());
+  const firstRound = drawn.slice(0, essayAuthors.size).map((id) => eb.ATOGAKI_WORKS.find((x) => x.id === id).author);
+  check("袋：最初の1巡は全作者が重複せず均等に出る（随筆）", new Set(firstRound).size === essayAuthors.size, [new Set(firstRound).size, essayAuthors.size]);
+}
 {
   const v = boot({ hitokuchi_cover_seen: "1" }), root = v.document.documentElement, fs0 = require("fs");
   check("保存：総数の定数は false・問い合わせなし", /const SHOW_TOTAL_SAVES=false/.test(fs0.readFileSync(DIR + "/app.js", "utf8")));

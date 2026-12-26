@@ -105,6 +105,25 @@ function splitForMark(text){
   if(!cut)cut=atoms.length-Math.max(1,Math.floor(atoms.length/4));
   return [atoms.slice(0,cut).join(""),atoms.slice(cut).join("")];
 }
+// 1行だけで幅に収まらない長い詩の行を、読み仮名の付いた語を割らないよう複数行に分ける
+function wrapLongPoemLine(probe,line,limit){
+  let atoms=line.match(/｜[^《]*《[^》]*》|[\s\S]/g)||[line];
+  const out=[];
+  while(atoms.length){
+    const whole=atoms.join("");
+    fillText(probe,whole);
+    if(probe.offsetWidth<=limit){out.push(whole);break;}
+    let lo=1,hi=atoms.length;
+    while(lo<hi){
+      const mid=Math.ceil((lo+hi)/2);
+      fillText(probe,atoms.slice(0,mid).join(""));
+      if(probe.offsetWidth<=limit)lo=mid;else hi=mid-1;
+    }
+    out.push(atoms.slice(0,lo).join(""));
+    atoms=atoms.slice(lo);
+  }
+  return out;
+}
 // 詩：縦書きなので1行＝1列。行（改行）単位で詰め、あふれたら直前の連の切れ目（空行）で区切る。行頭の字下げは保持
 function splitPoem(body){
   const probe=getProbe(), limit=textLimit();
@@ -112,13 +131,21 @@ function splitPoem(body){
   const fits=(t)=>{fillText(probe,trim(t));return probe.offsetWidth<=limit;};
   const hasLayout=limit>0&&probe.offsetHeight>0;
   if(!hasLayout)return [trim(body)];
+  const lines=[];
+  for(const raw of body.split("\n")){
+    if(raw.trim()!==""&&!fits(raw))lines.push(...wrapLongPoemLine(probe,raw,limit));
+    else lines.push(raw);
+  }
   const pages=[];let cur=[];
-  for(const line of body.split("\n")){
+  for(const line of lines){
     if(cur.length&&!fits(cur.concat(line).join("\n"))){
       let cut=-1;
       for(let i=cur.length-1;i>0;i--){if(cur[i].trim()===""){cut=i;break;}}
-      if(cut>0){pages.push(cur.slice(0,cut));cur=cur.slice(cut+1);}
-      else{pages.push(cur);cur=[];}
+      if(cut>0){
+        const head=cur.slice(0,cut),tail=cur.slice(cut+1);
+        if(tail.length>0&&fits(tail.concat(line).join("\n"))){pages.push(head);cur=tail;}
+        else{pages.push(cur);cur=[];}
+      }else{pages.push(cur);cur=[];}
     }
     if(!(cur.length===0&&line.trim()===""))cur.push(line);
   }
@@ -347,16 +374,42 @@ function shuffle(ids){
   for(let i=ids.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]];}
   return ids;
 }
-// 同じ作者がなるべく続けて出ないように並べ替える（直前の3本と違う作者を先に出す。2026-12-25、作者20本の上限をなくしたため）
+// 同じ作者に偏らず・なるべく続けて出ないように並べ替える（2026-12-26）
+// 1巡目は全作者を均等に1本ずつ出し、2巡目以降は直前3本を避けつつ残り本数の多い作者を優先する
 // 袋は後ろから引く（pop）ので、出す順に並べてから逆にする
 function spreadAuthors(ids){
-  const rest=ids.slice(),out=[],recent=[];
-  while(rest.length){
-    let i=rest.findIndex((id)=>!recent.includes(BY_ID.get(id).author));
-    if(i<0)i=0;
-    const id=rest.splice(i,1)[0];
-    out.push(id);recent.push(BY_ID.get(id).author);
+  const byAuthor=new Map();
+  for(const id of ids){
+    const a=BY_ID.get(id).author;
+    if(!byAuthor.has(a))byAuthor.set(a,[]);
+    byAuthor.get(a).push(id);
+  }
+  const out=[],recent=[];
+  const push=(a)=>{
+    const list=byAuthor.get(a);
+    out.push(list.pop());
+    if(!list.length)byAuthor.delete(a);
+    recent.push(a);
     if(recent.length>3)recent.shift();
+  };
+  // 1巡目：全ユニーク作者を重複なく1本ずつ
+  const round=shuffle([...byAuthor.keys()]);
+  while(round.length){
+    let i=round.findIndex((a)=>!recent.includes(a));
+    if(i<0)i=0;
+    push(round.splice(i,1)[0]);
+  }
+  // 2巡目以降：直前3本を避けつつ残り本数の多い作者を優先（同数はシャッフル順）
+  while(byAuthor.size){
+    const avail=shuffle([...byAuthor.keys()]);
+    const nonRecent=avail.filter((a)=>!recent.includes(a));
+    const pool=nonRecent.length?nonRecent:avail;
+    let best=pool[0],bestCount=byAuthor.get(best).length;
+    for(let i=1;i<pool.length;i++){
+      const c=byAuthor.get(pool[i]).length;
+      if(c>bestCount){best=pool[i];bestCount=c;}
+    }
+    push(best);
   }
   return out.reverse();
 }
