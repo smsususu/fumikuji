@@ -203,3 +203,5 @@ NODE_PATH=$HOME/projects/fumikuji-test/node_modules node tools/test.js .
 2026-12-26（版 20261226-2・公開）：Googleログインで「〜.supabase.co」が出ないよう、サイト上の小窓に Google 公式ボタンを置き signInWithIdToken で受ける方式に変更（sync.js・style.css）。部品が読めないときと「うまくいかないときはこちら」は従来の方法。公開の前に Google の管理画面で JavaScript 生成元（https://fumikuji.com 等）の追加が必要。
 
 2026-12-26（版 20261226-3・公開）：パソコン（hover と細かいポインタ）でカーソルを乗せた紙片だけ12px浮いて影が深くなる。下端の震え防止に .slip-foot を追加。スマホ・reduced-motion は変化なし。
+
+2026-12-26（版 20261226-4・公開）：①「続きから」に読みかけの題名を表示 ②紙片を押しても前面に出さない ③読書中は画面上部に題名を常に表示（作者は出さない）。test 305件、layout_check OK 54。

@@ -24,7 +24,7 @@
 /* 最初の描画で配色を当てる（ちらつき防止）。保存値：atogaki_theme（dark／light）。未設定はライト。公開前の一時的な hitokuchi_theme_v2 は読み取りだけ（dark→ダーク、light→ライト） */
 (function(){try{var t=localStorage.getItem("atogaki_theme"),v=localStorage.getItem("hitokuchi_theme_v2");if(t!=="dark"&&t!=="light")t=v==="dark"?"dark":"light";document.documentElement.dataset.theme=t;}catch(e){}})();
 </script>
-<link rel="stylesheet" href="style.css?v=20261226-3">
+<link rel="stylesheet" href="style.css?v=20261226-4">
 </head>
 <body>
 <div id="app">
@@ -43,7 +43,7 @@
         <button id="home-random" type="button" class="slip" data-card="bunko" aria-label="小説を読む">小説<span class="slip-foot" aria-hidden="true"></span></button>
         <button id="home-essay" type="button" class="slip" data-card="essay" aria-label="随筆を読む">随筆<span class="slip-foot" aria-hidden="true"></span></button>
         <button id="home-poem" type="button" class="slip" data-card="poem" aria-label="詩を読む">詩<span class="slip-foot" aria-hidden="true"></span></button>
-        <button id="home-resume" type="button" class="home-resume" hidden>続きから</button>
+        <button id="home-resume" type="button" class="home-resume" hidden><span>続きから</span><span id="home-resume-title" class="home-resume-title"></span></button>
       </div>
       <div id="home-hint" class="home-hint" hidden>
         <p id="home-intro" class="home-intro">選ばなくていい、<br>誰が書いたか分からない短い名作が届きます。<br>作者は、読み終えたときに明かされます。</p>
@@ -94,7 +94,7 @@
       <p id="acct-state" class="acct-note" hidden></p>
       <button id="acct-logout" type="button" class="acct-btn" hidden>ログアウト</button>
       <button id="acct-delete" type="button" class="acct-btn acct-danger" hidden>退会（クラウドのデータを削除）</button>
-      <a class="acct-link" href="privacy.html?v=20261226-3">プライバシーポリシー</a>
+      <a class="acct-link" href="privacy.html?v=20261226-4">プライバシーポリシー</a>
     </div>
     <button id="settings-back" type="button" class="text-button">ホームに戻る</button>
   </section>
@@ -194,8 +194,8 @@
 
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-<script src="data.js?v=20261226-3"></script>
-<script src="sync.js?v=20261226-3"></script>
-<script src="app.js?v=20261226-3"></script>
+<script src="data.js?v=20261226-4"></script>
+<script src="sync.js?v=20261226-4"></script>
+<script src="app.js?v=20261226-4"></script>
 </body>
 </html>

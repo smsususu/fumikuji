@@ -189,15 +189,19 @@ body {
   touch-action: pan-y pinch-zoom;
 }
 
-/* 先出し群（検証テスト用）だけに出る、タイトル・作者の表示 */
+/* 読書中に出し続ける題名（長いときは1行で「…」） */
 .reader-head {
   position: absolute;
   top: 44px;
   left: 28px;
-  right: 60px;
+  right: 28px;
   color: var(--muted);
   font-size: 13px;
   letter-spacing: 0.06em;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .reader-head[hidden] {
@@ -780,7 +784,7 @@ html, body { position: fixed; inset: 0; width: 100%; height: 100%; overscroll-be
   .slip:hover .slip-foot { height: 16px; }
   [data-theme="dark"] .slip:hover { box-shadow: -9px 14px 18px rgba(127,127,127,0.45); }
 }
-.slip.is-down { transform: translateY(-14px); z-index: 4; }
+.slip.is-down { transform: translateY(-14px); } /* 重なり順は変えない */
 .slip:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; z-index: 4; }
 [data-theme="dark"] .slip { box-shadow: -7px 2px 10px rgba(127,127,127,0.4); }
 @media (prefers-reduced-motion: reduce) { .slip { transition: none; } .slip.is-down { transform: none; } .slip:hover { transform: none; } }
@@ -788,7 +792,9 @@ html, body { position: fixed; inset: 0; width: 100%; height: 100%; overscroll-be
   position: absolute; left: 50%; top: calc(100% + 60px); transform: translateX(-50%); white-space: nowrap;
   min-height: 44px; padding: 0 30px; font-family: inherit; font-size: 16px; letter-spacing: 0.15em; color: var(--text);
   background: transparent; border: 1.5px solid var(--text); border-radius: 999px; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.5; max-width: 80vw;
 }
+.home-resume-title { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 12px; letter-spacing: 0.04em; color: var(--muted); }
 .home-resume[hidden], .home-hint[hidden] { display: none; }
 .home-resume:active { opacity: 0.7; }
 .home-resume:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }

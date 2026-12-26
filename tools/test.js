@@ -52,7 +52,14 @@ const pageMid = w.__state.page;
 let store = dump(w);
 w = boot(store);
 check("2回目はホーム", visible(w).join() === "home", visible(w));
-check("読みかけ→続きから（出る）", !$(w, "home-resume").hidden && $(w, "home-resume").textContent === "続きから");
+check("読みかけ→続きから（出る。読みかけの題名つき）", !$(w, "home-resume").hidden && $(w, "home-resume").textContent.startsWith("続きから") && $(w, "home-resume-title").textContent.length > 0);
+{
+  const t = boot(Object.assign({}, store));
+  $(t, "home-resume").dispatchEvent(new t.MouseEvent("click", { bubbles: true }));
+  const title = $(t, "reader-head").textContent, work = t.ATOGAKI_WORKS.find((x) => x.id === t.__state.currentId);
+  check("読書中は題名だけを上に出す（作者は出さない）", !$(t, "reader-head").hidden && title.length > 0 && !title.includes(work.author));
+  check("紙片：押しても重なり順は変えない", !/\.slip\.is-down \{[^}]*z-index/.test(require("fs").readFileSync(DIR + "/style.css", "utf8")));
+}
 check("2回目はヒントなし", $(w, "home-hint").hidden && w.localStorage.getItem("hitokuchi_home_hint_v1") === "1");
 check("開いただけでshowを記録しない", !w.sent.some((e) => e.event && e.event.type === "show"), w.sent.map(e=>e.event.type));
 check("openは送る", w.sent.some((e) => e.event && e.event.type === "open"));

@@ -485,8 +485,9 @@ function openFromTitlePage(){
 function leaveTitlePage(){tpWork=null;showHome();}
 function renderPage(){
   const work=currentWork(),isLast=state.page===state.pages.length-1;
-  el["reader-head"].hidden=GROUP!=="b";
-  el["reader-head"].textContent=GROUP==="b"?`${work.title}　${work.author}${work.ai?"　AI":""}`:"";
+  // 読書中は題名だけを上に出し続ける（2026-12-26）。作者は読み終えるまで出さない
+  el["reader-head"].hidden=false;
+  el["reader-head"].textContent=plainText(work.title);
   fillText(el["page-text"],state.pages[state.page]);
   if(isLast){const m=document.createElement("span");m.className="end-mark";m.textContent="—了—";el["page-text"].appendChild(m);}
   el["page-indicator"].textContent=state.pages.length>1?`${state.page+1} / ${state.pages.length}`:"";
@@ -677,7 +678,9 @@ function syncHome(){
   let seen=false;try{seen=!!localStorage.getItem(HINT_KEY);}catch(e){}
   el["home-hint"].hidden=seen;
   el["home-intro"].hidden=!!latestResume(); // 読みかけがある端末には仕組みの説明を出さない（続きからと重ならないように）
-  el["home-resume"].hidden=!latestResume();
+  const r=latestResume();
+  el["home-resume"].hidden=!r;
+  document.getElementById("home-resume-title").textContent=r?plainText(BY_ID.get(r.id).title):""; // どの話の続きかを題名で見せる
 }
 const LIBRARY_PAGE_SIZE=6;
 let libraryKind="liked", libraryPage=0;
