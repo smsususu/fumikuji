@@ -201,3 +201,5 @@ NODE_PATH=$HOME/projects/fumikuji-test/node_modules node tools/test.js .
 2026-12-25（版 20261225-5・公開）：最後のページがいっぱいのとき「—了—」が画面の左外に出る不具合を修正（app.js の fitsWithMark／splitForMark。画面と同じ印を付けて測る）。最後のページが一言だけになるときは前の文も一緒に送る。試験 301/0、layout_check 54/0。残り：詩 aozora-046708 の2ページ目が 375px で6px・360px で21pxはみ出す（印とは無関係、以前から）。
 
 2026-12-26（版 20261226-2・公開）：Googleログインで「〜.supabase.co」が出ないよう、サイト上の小窓に Google 公式ボタンを置き signInWithIdToken で受ける方式に変更（sync.js・style.css）。部品が読めないときと「うまくいかないときはこちら」は従来の方法。公開の前に Google の管理画面で JavaScript 生成元（https://fumikuji.com 等）の追加が必要。
+
+2026-12-26（版 20261226-3・公開）：パソコン（hover と細かいポインタ）でカーソルを乗せた紙片だけ12px浮いて影が深くなる。下端の震え防止に .slip-foot を追加。スマホ・reduced-motion は変化なし。

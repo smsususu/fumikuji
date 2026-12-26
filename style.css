@@ -771,10 +771,19 @@ html, body { position: fixed; inset: 0; width: 100%; height: 100%; overscroll-be
   content: ""; position: absolute; right: 0; bottom: 0; border-style: solid; border-width: 0 0 24px 24px;
   border-color: transparent transparent color-mix(in srgb, var(--text) 8%, var(--bg)) transparent;
 }
+/* パソコンでカーソルを乗せた紙片だけ、ふわっと浮く（2026-12-26）。重なり順は変えない。
+   浮いた分の下の隙間も当たり判定に含め、下の端で震えないようにする */
+.slip-foot { position: absolute; left: 0; right: 0; top: 100%; height: 0; }
+@media (hover: hover) and (pointer: fine) {
+  .slip { transition: transform 0.3s ease-out, box-shadow 0.3s ease-out; }
+  .slip:hover { transform: translateY(-12px); box-shadow: -9px 14px 18px rgba(0, 0, 0, 0.2); }
+  .slip:hover .slip-foot { height: 16px; }
+  [data-theme="dark"] .slip:hover { box-shadow: -9px 14px 18px rgba(127,127,127,0.45); }
+}
 .slip.is-down { transform: translateY(-14px); z-index: 4; }
 .slip:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; z-index: 4; }
 [data-theme="dark"] .slip { box-shadow: -7px 2px 10px rgba(127,127,127,0.4); }
-@media (prefers-reduced-motion: reduce) { .slip { transition: none; } .slip.is-down { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .slip { transition: none; } .slip.is-down { transform: none; } .slip:hover { transform: none; } }
 .home-resume {
   position: absolute; left: 50%; top: calc(100% + 60px); transform: translateX(-50%); white-space: nowrap;
   min-height: 44px; padding: 0 30px; font-family: inherit; font-size: 16px; letter-spacing: 0.15em; color: var(--text);
