@@ -7,6 +7,9 @@
 var SB_URL="https://yuyxvgkarhbdfmgjpmse.supabase.co";
 var SB_KEY="sb_publishable_6hwNxpCqVLEyT5Er9_d9vQ_skbs0ptU";
 var LIB="vendor/supabase-js-2.121.0.umd.js";
+// Google のログイン部品（このサイトの上で完結させ、supabase.co の画面を挟まない）。クライアントIDは公開してよい値
+var GIS="https://accounts.google.com/gsi/client",GCLIENT="1046128712435-67dqj5sbfggei6qiaqsdht7csm42f0nb.apps.googleusercontent.com";
+var gisP=null,box=null;
 var HINT="fumikuji_login_hint",BACKUP="fumikuji_backup_before_login",SNAP="fumikuji_sync_snap_v1";
 var api=null,client=null,libP=null,user=null,status="out",timer=null,syncing=false,again=false,lastError="";
 var snapRemote={}; // 最後にクラウドと一致が分かっている行（差分送信用）
@@ -141,10 +144,58 @@ function schedule(){clearTimeout(timer);timer=setTimeout(flush,1500);}
 
 // ---------- 公開関数 ----------
 function changed(){if(user)schedule();}
-function login(){
-  if(!SB_KEY)return Promise.resolve();
+function redirectLogin(){ // 予備：Supabase を経由する前からの方法
   try{localStorage.setItem(HINT,"1");}catch(e){}
   return getClient().then(function(c){return c.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+"/"}});}).catch(function(e){setStatus("error",String(e&&e.message||e));});
+}
+function loadGis(){
+  if(window.google&&window.google.accounts&&window.google.accounts.id)return Promise.resolve();
+  if(gisP)return gisP;
+  gisP=new Promise(function(res,rej){
+    var sc=document.createElement("script"),done=false;
+    function fail(){if(done)return;done=true;gisP=null;sc.remove();rej(new Error("gis"));}
+    sc.src=GIS;sc.async=true;sc.onload=function(){if(done)return;done=true;res();};sc.onerror=fail;setTimeout(fail,8000);
+    document.head.appendChild(sc);
+  });
+  return gisP;
+}
+// 使い回しを防ぐ番号：Google には要約（SHA-256）を、Supabase には元の値を渡す
+function makeNonce(){
+  var raw=Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(32)),function(b){return ("0"+b.toString(16)).slice(-2);}).join("");
+  return crypto.subtle.digest("SHA-256",new TextEncoder().encode(raw)).then(function(h){
+    return {raw:raw,hashed:Array.prototype.map.call(new Uint8Array(h),function(b){return ("0"+b.toString(16)).slice(-2);}).join("")};
+  });
+}
+function onEsc(e){if(e.key==="Escape")closeBox();}
+function closeBox(){if(!box)return;box.remove();box=null;document.removeEventListener("keydown",onEsc);}
+function openBox(){
+  closeBox();
+  box=document.createElement("div");box.id="login-box";box.className="login-box";
+  box.innerHTML='<div class="login-card" role="dialog" aria-modal="true" aria-label="ログイン"><p class="login-title">ログイン</p><div class="login-google"></div><p class="login-msg" role="status">読み込み中…</p><button type="button" class="login-alt">うまくいかないときはこちら</button><button type="button" class="login-close">閉じる</button></div>';
+  box.addEventListener("click",function(e){if(e.target===box)closeBox();});
+  box.querySelector(".login-close").addEventListener("click",closeBox);
+  box.querySelector(".login-alt").addEventListener("click",function(){closeBox();redirectLogin();});
+  document.addEventListener("keydown",onEsc);
+  document.body.appendChild(box);
+  return box;
+}
+function login(){
+  if(!SB_KEY)return Promise.resolve();
+  if(!(window.crypto&&crypto.subtle))return redirectLogin();
+  var mine=openBox();
+  return Promise.all([loadGis(),makeNonce(),getClient()]).then(function(r){
+    if(box!==mine)return; // 読み込み中に閉じた
+    var nonce=r[1],c=r[2];
+    window.google.accounts.id.initialize({client_id:GCLIENT,nonce:nonce.hashed,ux_mode:"popup",auto_select:false,callback:function(res){
+      try{localStorage.setItem(HINT,"1");}catch(e){}
+      c.auth.signInWithIdToken({provider:"google",token:res.credential,nonce:nonce.raw}).then(function(x){if(x.error)throw x.error;closeBox();}).catch(function(e){
+        setStatus("error",String(e&&e.message||e));
+        if(box)box.querySelector(".login-msg").textContent="ログインできませんでした。下の「うまくいかないときはこちら」をお試しください。";
+      });
+    }});
+    window.google.accounts.id.renderButton(mine.querySelector(".login-google"),{theme:"outline",size:"large",shape:"pill",text:"signin_with",width:240,locale:"ja"});
+    mine.querySelector(".login-msg").textContent="";
+  }).catch(function(){if(box!==mine)return;closeBox();return redirectLogin();}); // 部品が読めないときは前の方法
 }
 function logout(){
   if(!client)return Promise.resolve();
