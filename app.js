@@ -899,6 +899,20 @@ document.addEventListener("keydown",(e)=>{
 });
 el["reveal-next"].addEventListener("click",goNext);
 el["reveal-home"].addEventListener("click",showHome);
+// 選んだ紙片が上へスッと抜ける（2026-12-30）。抜けてから done（題名の画面など）。視差効果を減らす設定では動かさない
+const FLY_MS=400;
+let flying=false;
+function flyOut(b,done){
+  const reduce=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if(reduce||!b.animate){done();return;}
+  flying=true;el.home.classList.add("is-leaving");b.classList.add("is-flying");
+  const a=b.animate([{transform:getComputedStyle(b).transform},{transform:`translateY(-${Math.round(b.getBoundingClientRect().bottom)+40}px)`}],{duration:FLY_MS,easing:"cubic-bezier(.5,0,.75,.4)",fill:"forwards"});
+  setTimeout(()=>{
+    const stay=!el.home.hidden&&el["sheet-backdrop"].hidden; // 抜けている間にメニューなどで移ったら開かない
+    if(stay)done();
+    flying=false;a.cancel();el.home.classList.remove("is-leaving");b.classList.remove("is-flying");
+  },FLY_MS);
+}
 // ホーム：紙片をタップ（指を離した時に確定）→ そのジャンルを「読む」と同じ処理で開く（2026-12-20）
 // 押している間は少し持ち上げる（CSS）。指が紙片の外へずれたら元に戻し、離しても開かない
 document.querySelectorAll(".slip").forEach((b)=>{
@@ -911,13 +925,16 @@ document.querySelectorAll(".slip").forEach((b)=>{
   b.addEventListener("pointerup",off);b.addEventListener("pointercancel",()=>{off();cancelled=true;});b.addEventListener("pointerleave",(e)=>{if(e.pointerType==="mouse"&&down){cancelled=true;off();}});
   b.addEventListener("click",()=>{
     if(cancelled){cancelled=false;return;}
-    try{localStorage.setItem(HINT_KEY,"1");}catch(e){}
-    setGenre(CARD_GENRE[CARDS.indexOf(b.dataset.card)]);
-    startRandom();
+    if(flying)return; // 連打で二重に開かない
+    flyOut(b,()=>{
+      try{localStorage.setItem(HINT_KEY,"1");}catch(e){}
+      setGenre(CARD_GENRE[CARDS.indexOf(b.dataset.card)]);
+      startRandom();
+    });
   });
 });
 el["home-resume"].addEventListener("click",()=>{
-  const r=latestResume();if(!r)return;
+  const r=latestResume();if(!r||flying)return;
   setGenre(BY_ID.get(r.id).genre);
   startWork(r.id,r.page);
 });

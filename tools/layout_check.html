@@ -25,7 +25,7 @@ async function toReveal(f,search){
     $("menu-button").click();$("search-input").value=t;$("sheet-search").dispatchEvent(new w.Event("submit",{cancelable:true}));await wait(300);
     d.querySelector("#library-list .library-item").click();
   }else{d.querySelector("#home button.slip").click();}
-  await wait(300);if(!$("titlepage").hidden)$("titlepage-open").click();
+  await wait(700);if(!$("titlepage").hidden)$("titlepage-open").click();
   let g=0;while(!$("reader").hidden&&g++<800){$("reader").dispatchEvent(new w.MouseEvent("click",{clientX:100,bubbles:true}));await wait(8);}
   await wait(900);return d;
 }

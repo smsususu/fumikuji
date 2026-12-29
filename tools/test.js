@@ -837,7 +837,22 @@ check("感想を送らない", !sent.some((b) => b.kind === "comment"));
     $(v, "sheet-backdrop").hidden = true;
   }).then(() => Promise.resolve()).then(() => {
     check("閉じたら overlay-open が外れる", !root.classList.contains("overlay-open"));
-    console.log(`ok ${ok} / fail ${fail}`); if (fail) process.exitCode = 1;
+    // 紙片が上へ抜ける演出（2026-12-30）。jsdom には animate がないので差し替える
+    const f = boot({ hitokuchi_cover_seen: "1" });
+    for (const s of f.document.querySelectorAll(".slip")) s.animate = () => ({ cancel() {} });
+    f.sent.length = 0;
+    $(f, "home-random").click(); $(f, "home-random").click(); $(f, "home-poem").click();
+    check("抜ける演出：抜けている間はまだホーム・ほかは薄くする印", visible(f).join() === "home" && $(f, "home").classList.contains("is-leaving") && $(f, "home-random").classList.contains("is-flying") && !$(f, "home-poem").classList.contains("is-flying"));
+    return new Promise((res) => setTimeout(res, 500)).then(() => {
+      const types = f.sent.map((e) => e.event && e.event.type);
+      check("抜ける演出：抜けた後に題名の画面・連打しても1回だけ", visible(f).join() === "titlepage" && types.filter((t) => t === "cover").length === 1 && !$(f, "home").classList.contains("is-leaving"), [visible(f), types]);
+      const r = boot({ hitokuchi_cover_seen: "1" });
+      r.matchMedia = () => ({ matches: true, addEventListener() {}, addListener() {} });
+      let moved = 0; $(r, "home-random").animate = () => { moved++; return { cancel() {} }; };
+      $(r, "home-random").click();
+      check("抜ける演出：視差効果を減らす設定では動かさず、すぐ開く", moved === 0 && visible(r).join() === "titlepage");
+      console.log(`ok ${ok} / fail ${fail}`); if (fail) process.exitCode = 1;
+    });
   });
 }
 console.log(`ok ${ok} / fail ${fail}`);
