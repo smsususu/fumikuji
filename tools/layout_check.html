@@ -34,6 +34,9 @@ async function toReveal(f,search){
     const tag="（"+W+"×"+H+"）";
     // ホーム・設定
     let f=await open(W,H),d=f.contentDocument,$=(id)=>d.getElementById(id);
+    const hs=rect(d,"home-search"),ttl=d.querySelector(".home-title-bar").getBoundingClientRect(),slips=d.querySelector(".slips").getBoundingClientRect();
+    check("ホーム：検索欄は高さ44px以上・画面内"+tag,hs.h>=44&&hs.left>=0&&hs.right<=W,hs);
+    check("ホーム：検索欄が題字とも紙片とも重ならない"+tag,hs.top>=ttl.bottom-0.5&&hs.bottom<=slips.top-8,{t:ttl.bottom,hs:[hs.top,hs.bottom],s:slips.top});
     check("ホーム：スクロールなしで収まる"+tag,$("home").scrollHeight<=$("home").clientHeight+1,[$("home").scrollHeight,$("home").clientHeight]);
     $("menu-button").click();await wait(500);
     const sh0=rect(d,"sheet"),lg=rect(d,"sheet-login"),se=rect(d,"sheet-search"),cl=rect(d,"sheet-close");

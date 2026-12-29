@@ -47,7 +47,7 @@ const state = {
   shownAt: 0,
 };
 const el = {};
-["progress","menu-button","home","home-hint","home-intro","titlepage","titlepage-back","titlepage-title","titlepage-open","home-resume","reader-back","home-random","home-essay","home-poem","stats","stats-total","stats-week","stats-streak","stats-back",
+["progress","menu-button","home","home-search","home-search-input","home-hint","home-intro","titlepage","titlepage-back","titlepage-title","titlepage-open","home-resume","reader-back","home-random","home-essay","home-poem","stats","stats-total","stats-week","stats-streak","stats-back",
  "library","library-heading","library-list","library-prev","library-page-info","library-next","library-back","reader","reader-head","page-text","page-indicator",
  "reveal","reveal-count","reveal-title","reveal-author","reveal-ai-label","reveal-footer","reveal-like","reveal-like-label","reveal-share","reveal-next","reveal-home","toast",
  "sheet-backdrop","sheet-search","search-input","sheet-home","sheet-liked","sheet-history","sheet-stats","sheet-settings","settings","settings-back","sheet-close"].forEach((id)=>{el[id]=document.getElementById(id);});
@@ -663,6 +663,7 @@ function makeWorkItem(work,time){
 }
 function showHome(){
   tpWork=null;
+  el["home-search-input"].value="";
   showScreen("home");
   syncHome();
 }
@@ -990,11 +991,13 @@ el["sheet-close"].addEventListener("click",closeMenu);
 el["sheet-backdrop"].addEventListener("click",(e)=>{if(e.target===el["sheet-backdrop"])closeMenu();});
 document.addEventListener("keydown",(e)=>{if(e.key==="Escape"&&!el["sheet-backdrop"].hidden)closeMenu();});
 el["sheet-home"].addEventListener("click",()=>{closeMenu();showHome();});
-el["sheet-search"].addEventListener("submit",(e)=>{
-  e.preventDefault();
-  const q=el["search-input"].value.trim();if(!q)return;
-  searchQuery=q;el["search-input"].blur();closeMenu();showLibrary("search");
-});
+// 検索はホームの欄とメニューの欄の2か所から（2026-12-29）
+function submitSearch(input){
+  const q=input.value.trim();if(!q){input.focus();return;}
+  searchQuery=q;input.blur();closeMenu();showLibrary("search");
+}
+el["sheet-search"].addEventListener("submit",(e)=>{e.preventDefault();submitSearch(el["search-input"]);});
+el["home-search"].addEventListener("submit",(e)=>{e.preventDefault();submitSearch(el["home-search-input"]);});
 el["sheet-liked"].addEventListener("click",()=>{closeMenu();showLibrary("liked");});
 el["sheet-history"].addEventListener("click",()=>{closeMenu();showLibrary("history");});
 el["sheet-stats"].addEventListener("click",()=>{closeMenu();showStats();});

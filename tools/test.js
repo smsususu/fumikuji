@@ -144,6 +144,18 @@ check("検索→その作品を読む", visible(w).join() === "reader" && w.__st
 guard = 0; while (!$(w, "reader").hidden && guard++ < 500) tap(w);
 check("検索から読み終える→履歴に入り、ホームへ戻るボタン", visible(w).join() === "reveal" && w.__state.history[0].id === w.__state.currentId && w.__state.readCount === 1 && $(w, "reveal-next").textContent === "ホームに戻る");
 check("検索から読んだ話は記録に送らない", !w.sent.some((e) => e.event && (e.event.type === "show" || e.event.type === "finish")), w.sent.map((e) => e.event && e.event.type));
+// ホームの検索欄（2026-12-29）
+w = boot({ hitokuchi_cover_seen: "1" });
+check("ホーム検索：欄がホームにある", $(w, "home").contains($(w, "home-search-input")) && $(w, "home-search-input").placeholder === "作品名・作者名で探す");
+const homeSearch = (q) => { $(w, "home-search-input").value = q; $(w, "home-search").dispatchEvent(new w.Event("submit", { cancelable: true })); };
+homeSearch("   ");
+check("ホーム検索：空なら動かない", visible(w).join() === "home");
+homeSearch(sw.author);
+check("ホーム検索：作者名で結果へ", visible(w).join() === "library" && w.document.querySelector("#library-list .library-item").textContent.includes(sw.author));
+w.document.querySelector("#library-list .library-item").click();
+guard = 0; while (!$(w, "reader").hidden && guard++ < 500) tap(w);
+$(w, "reveal-next").click();
+check("ホーム検索→読み終えて戻ると欄は空", visible(w).join() === "home" && $(w, "home-search-input").value === "");
 // 読み仮名：「｜親字《よみ》」は <ruby> で出し、字数や送る記録には読み仮名を入れない
 w = boot({ hitokuchi_cover_seen: "1" }, (ws) => { const x = ws[0]; x.body = "一人の｜下人《げにん》が、｜羅生門《らしょうもん》の下で雨やみを待っていた。<b>字</b>はそのまま。" + x.body; ws.length = 1; });
 w.sent.length = 0; go(w, "home-random");
